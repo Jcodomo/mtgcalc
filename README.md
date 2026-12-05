@@ -64,3 +64,5 @@ python3 tools/decompile.py tools/source <output-folder>
 ```
 
 `tools/source/` holds the source files the build reads (56.0 adds `mt-live.js` live sync, `mt-mnd.js` Mortgage News Daily rates, `doc-center.js` the shared document library, and `release56-income.js` / `release56-suite.js`). Change `VER` in `tools/decompile.py` with each release so browsers fetch the new scripts. `tools/decompile.py` splits `full-suite.html` into the shared `assets/` (each script byte-for-byte, each stylesheet recreated as a real `<style>` element so the Loan Report and print views keep their styles), and writes one page per tab with `tools/loan-suite-embed.js` / `.css`. To change a feature, edit `tools/source/`, rebuild, and upload the output.
+
+After a rebuild, run `python3 tools/polish-pages.py` (57.40): it puts the fast number and date formatting (`tools/fast-format.js`) on every page, loads the Quote screen's stylesheet with the page, starts the Quick worksheet folded and adds the small layout fixes. Running it again changes nothing; `--check` exits 1 if a page still needs it.

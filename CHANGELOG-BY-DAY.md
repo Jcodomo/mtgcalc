@@ -4,6 +4,21 @@ Every change, by the day it was released (newest first), then by section of the 
 the full release notes are in [CHANGELOG.md](CHANGELOG.md). The same list is on the site: https://jcodomo.github.io/mtgcalc/changelog.html
 This file is built from CHANGELOG.md with `npm run changelog`.
 
+## 2026-12-04 - Release 57.40
+
+### Income Calculator
+- (57.40) **Income Calculator figures on one edge:** amounts typed into the worksheet tables (W-2 earnings and the others) are right-aligned, on the same edge as the totals and averages printed under them.
+- (57.40) **Income Calculator motion:** its 13 `transition: all` rules name what they animate (colour, border, shadow, opacity, movement).
+
+### Property & Quick
+- (57.40) **Quick no longer jumps either:** the Quick Income Worksheet was drawn open and folded by its script half a second later, moving everything under it. It now starts folded and opens at once when you left it open (layout shift 0.21 to 0.003 on quick.html; also index.html and quick-income.html).
+- (57.40) **Quick:** the salary field takes the whole row while Hours / week is hidden, like the fields under it; the worksheet's subtitle no longer repeats "Optional" next to the optional tag.
+
+### Search, layout & pages
+- (57.40) **The Quote screen no longer jumps while it loads:** its stylesheet was only asked for once the screen had drawn itself, seconds into a slow load, and the whole screen re-laid out when it arrived. It now loads with the page (same file, same cache key). Layout shift on a throttled phone load: loan-suite-quote.html 0.53 to 0.03, full-suite.html 0.53 to 0.03; the Quote page is ready about half a second sooner (7.5 s to 7.0 s) and is blocked for 1.4 s instead of 2.0 s.
+- (57.40) **Typing recalculates faster:** every dollar and date figure (115 places in the suite's scripts) built a new number or date formatter each time it was shown. Each page now keeps the formatters it has used, which gives exactly the same text. One keystroke, with the recalculation and redraw it causes: Income Calculator 4.0 to 2.3 ms, Quick 2.6 to 1.5 ms, Quote 10.7 to 8.0 ms (desktop; a phone takes about four times as long, so it saves about four times as much).
+- (57.40) tools/polish-pages.py applies all of this to the generated pages (run it after a rebuild; running it again changes nothing, `--check` reports a page that needs it). tools/fast-format.js is the formatter code; tests/fast-format.mjs (now in npm test) formats 5,816 combinations of values, locales and options with the browser's own methods and with fast-format: all identical, in Node and in Chrome.
+
 ## 2026-11-27 - Release 57.39
 
 ### Document Builder

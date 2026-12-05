@@ -2,7 +2,7 @@
 <html data-mt-page="income" lang="en">
 <head>
 <script>/* 55.15: OLED dark blue by default (once for everyone; afterwards the Look menu / theme switch decides) */(function(){try{var L=localStorage,k='mt.oledDefault.v1';if(!L.getItem(k)){L.setItem('los.v25.surface','oled');L.setItem('uwTheme','dark');['los.v251.appearanceSeeded','los.v35.appearanceSeeded','v15ThemeSeeded'].forEach(function(f){L.setItem(f,'1')});L.setItem(k,'1');}document.documentElement.setAttribute('data-mt-mode',L.getItem('los.v25.surface')==='light'&&L.getItem('uwTheme')!=='dark'?'light':'oled');}catch(e){}})();</script>
-<meta charset="UTF-8"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233d84e6'/%3E%3Cpath d='M7 23 C 12 10, 20 10, 25 9' stroke='white' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+<meta charset="UTF-8"><script id="mt-fast-format">/* 57.40 fast formatting (tools/fast-format.js, tools/polish-pages.py) */(function () { try { if (window.__mtFastFormat || typeof Intl !== 'object' || typeof Map !== 'function' || !Object.getPrototypeOf) return; window.__mtFastFormat = 1; var OP = Object.prototype, J = JSON.stringify; /* a cache key for a string (or absent) locale and plain options; null = not cacheable, use the browser's method */ function key(l, o) { if (l !== undefined && typeof l !== 'string') return null; var k = (l === undefined ? '~' : J(l)) + '|'; if (o === undefined) return k; if (o === null || typeof o !== 'object' || Object.getPrototypeOf(o) !== OP) return null; for (var p in o) { var v = o[p], t = typeof v; if (t === 'string') k += J(p) + ':' + J(v) + ','; else if (t === 'boolean' || (t === 'number' && isFinite(v))) k += J(p) + ':' + t.charAt(0) + v + ','; else if (v !== undefined) return null; } return k; } var nOrig = Number.prototype.toLocaleString, NC = new Map(); Number.prototype.toLocaleString = function toLocaleString(l, o) { var x = this; if (typeof x !== 'number') { if (!(x instanceof Number)) return nOrig.apply(this, arguments); x = Number.prototype.valueOf.call(x); } var k = key(l, o); if (k === null) return nOrig.apply(this, arguments); var f = NC.get(k); if (!f) { try { f = new Intl.NumberFormat(l, o); } catch (e) { return nOrig.apply(this, arguments); } if (NC.size < 300) NC.set(k, f); } return f.format(x); }; /* dates: only calls with an options object. The fields each method fills in when none of its own are given (ECMA-402 CreateDateTimeFormat: toLocaleDateString needs a date field, toLocaleTimeString a time field, toLocaleString either) */ var DATE = ['weekday', 'year', 'month', 'day'], TIME = ['dayPeriod', 'hour', 'minute', 'second', 'fractionalSecondDigits']; var DDEF = { year: 'numeric', month: 'numeric', day: 'numeric' }, TDEF = { hour: 'numeric', minute: 'numeric', second: 'numeric' }; function has(o, list) { for (var i = 0; i < list.length; i++) if (o[list[i]] !== undefined) return true; return false; } function dwrap(name, needDate, needTime, defs, refuse) { var orig = Date.prototype[name], C = new Map(); if (typeof orig !== 'function') return; Date.prototype[name] = function (l, o) { if (o === undefined || !(this instanceof Date) || (o && o[refuse] !== undefined)) return orig.apply(this, arguments); var t = Date.prototype.getTime.call(this); if (t !== t) return orig.apply(this, arguments); var k = key(l, o); if (k === null) return orig.apply(this, arguments); var f = C.get(k); if (!f) { var opts = {}, p; for (p in o) opts[p] = o[p]; var given = o.dateStyle !== undefined || o.timeStyle !== undefined || (needDate && has(o, DATE)) || (needTime && has(o, TIME)); if (!given) for (var i = 0; i < defs.length; i++) for (p in defs[i]) opts[p] = defs[i][p]; try { f = new Intl.DateTimeFormat(l, opts); } catch (e) { return orig.apply(this, arguments); } if (C.size < 120) C.set(k, f); } return f.format(t); }; } dwrap('toLocaleDateString', true, false, [DDEF], 'timeStyle'); dwrap('toLocaleTimeString', false, true, [TDEF], 'dateStyle'); dwrap('toLocaleString', true, true, [DDEF, TDEF], '\u0000'); } catch (e) { /* formatting stays the browser's own */ } })();</script><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233d84e6'/%3E%3Cpath d='M7 23 C 12 10, 20 10, 25 9' stroke='white' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mortgage Income Calculator &amp; Guideline Engine</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -109,7 +109,7 @@ body{
 .actions{display:flex;gap:6px;flex-wrap:wrap;}
 .btn{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;
   padding:7px 11px;border-radius:7px;border:1px solid var(--bar-line);background:var(--bar-tile);
-  color:#e2e8f0;cursor:pointer;transition:all .15s;font-family:inherit;white-space:nowrap;}
+  color:#e2e8f0;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,opacity .15s,transform .15s;font-family:inherit;white-space:nowrap;}
 .btn:hover{filter:brightness(1.35);}
 .btn-primary{background:#0284c7;border-color:#0284c7;color:#fff;}
 .btn-green{background:#059669;border-color:#059669;color:#fff;}
@@ -122,7 +122,7 @@ body{
 .btn-icon:hover{background:var(--n-bad-bg);}
 .btn-link{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;
   padding:4px 9px;border-radius:6px;border:1px solid var(--line-2);background:var(--surface-2);
-  color:var(--accent-soft-text);cursor:pointer;font-family:inherit;text-decoration:none;transition:all .15s;}
+  color:var(--accent-soft-text);cursor:pointer;font-family:inherit;text-decoration:none;transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,opacity .15s,transform .15s;}
 .btn-link:hover{background:var(--accent-soft);border-color:var(--accent);}
 
 /* ---------- TABS ---------- */
@@ -132,7 +132,7 @@ body{
 .tabbar-inner{display:flex;flex-wrap:nowrap;gap:2px 3px;padding:6px 0;overflow:hidden;}
 .tab{display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:8px;border:none;
   background:transparent;color:var(--text-muted);font-size:11.5px;font-weight:600;cursor:pointer;
-  white-space:nowrap;font-family:inherit;transition:all .15s;border-bottom:2px solid transparent;
+  white-space:nowrap;font-family:inherit;transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,opacity .15s,transform .15s;border-bottom:2px solid transparent;
   flex:0 1 auto;min-width:0;}
 /* The row never wraps and never scrolls: below each breakpoint the tabs give up
    padding, then gap, then the icon, then the label shortens to its data-short form. */
@@ -146,7 +146,7 @@ body{
 .subtabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:-4px 0 14px;padding-bottom:0;}
 .subtab{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:none;background:transparent;
   font-family:inherit;font-size:11.5px;font-weight:600;color:var(--text-muted);cursor:pointer;
-  border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .15s;}
+  border-bottom:2px solid transparent;margin-bottom:-1px;transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,opacity .15s,transform .15s;}
 .subtab:hover{color:var(--text-strong);}
 .subtab.on{color:var(--text-strong);font-weight:800;border-bottom-color:var(--accent);}
 .subtab .icon{opacity:.65;}
@@ -214,7 +214,7 @@ main{flex:1;padding:20px 0 60px;}
 .fhint{font-size:10px;color:var(--text-muted);margin-top:3px;line-height:1.35;}
 .cell-input,select.cell-input{width:100%;padding:7px 9px;border:1px solid var(--line-2);border-radius:6px;
   font-family:'JetBrains Mono',monospace;font-size:12.5px;background:var(--input-bg);color:var(--text-strong);
-  transition:all .15s;outline:none;}
+  transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,opacity .15s,transform .15s;outline:none;}
 .cell-input:focus{border-color:var(--blue);box-shadow:0 0 0 2px rgba(37,99,235,.25);background:var(--input-focus-bg);}
 select.cell-input{font-family:'Inter',sans-serif;cursor:pointer;}
 input[type=number].cell-input::-webkit-inner-spin-button,
@@ -261,7 +261,7 @@ table.matrix tr.meta-row td{background:var(--surface-3)!important;font-size:11.5
 @media(max-width:1050px){.opts{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:560px){.opts{grid-template-columns:1fr;}}
 .opt{display:flex;align-items:center;gap:5px;border:1px solid var(--line-2);border-radius:6px;
-  padding:4px 7px;cursor:pointer;transition:all .12s;background:var(--surface);min-height:34px;}
+  padding:4px 7px;cursor:pointer;transition:background-color .12s,border-color .12s,color .12s,box-shadow .12s,opacity .12s,transform .12s;background:var(--surface);min-height:34px;}
 .opt:hover{border-color:var(--text-muted);background:var(--surface-2);}
 .opt.sel{border-color:var(--blue);background:var(--opt-sel-bg);box-shadow:0 0 0 1px var(--blue) inset;}
 .opt input{margin-top:2px;accent-color:var(--blue);flex:none;}
@@ -349,7 +349,7 @@ table.summary tr.grand td.num{color:#38bdf8;font-size:17px;}
 .icon-lg{width:19px;height:19px;}
 .toast{position:fixed;bottom:22px;right:22px;background:var(--navy-900);color:#fff;padding:12px 18px;
   border-radius:9px;font-size:12.5px;font-weight:600;box-shadow:0 8px 24px rgba(2,6,23,.4);
-  z-index:200;opacity:0;transform:translateY(10px);transition:all .25s;pointer-events:none;
+  z-index:200;opacity:0;transform:translateY(10px);transition:background-color .25s,border-color .25s,color .25s,box-shadow .25s,opacity .25s,transform .25s;pointer-events:none;
   border:1px solid var(--bar-line);}
 .toast.show{opacity:1;transform:translateY(0);}
 
@@ -380,7 +380,7 @@ table.summary tr.grand td.num{color:#38bdf8;font-size:17px;}
 /* ---------- SEGMENTED + SWITCH ---------- */
 .seg{display:inline-flex;border:1px solid var(--line-2);border-radius:7px;overflow:hidden;background:var(--surface-2);}
 .seg button{border:none;background:transparent;font-family:inherit;font-size:10.5px;font-weight:700;
-  padding:5px 10px;cursor:pointer;color:var(--text-muted);transition:all .13s;}
+  padding:5px 10px;cursor:pointer;color:var(--text-muted);transition:background-color .13s,border-color .13s,color .13s,box-shadow .13s,opacity .13s,transform .13s;}
 .seg button.on{background:var(--accent);color:#fff;}
 .sw{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:600;color:var(--text-muted);cursor:pointer;}
 .sw input{appearance:none;width:34px;height:19px;border-radius:99px;background:var(--line-2);position:relative;
@@ -394,7 +394,7 @@ table.summary tr.grand td.num{color:#38bdf8;font-size:17px;}
 
 /* ---------- ADD BLOCK (quiet empty state) ---------- */
 .addblock{border:2px dashed var(--line-2);border-radius:14px;background:transparent;padding:28px 20px;
-  text-align:center;cursor:pointer;transition:all .16s;}
+  text-align:center;cursor:pointer;transition:background-color .16s,border-color .16s,color .16s,box-shadow .16s,opacity .16s,transform .16s;}
 .addblock:hover{border-color:var(--accent);background:var(--accent-soft);}
 .addblock .t{font-size:14px;font-weight:800;color:var(--text-strong);display:flex;align-items:center;
   justify-content:center;gap:8px;}
@@ -458,7 +458,7 @@ table.cmp td.num{text-align:right;font-family:'JetBrains Mono',monospace;}
   padding:4px 7px;font:inherit;font-size:11.5px;font-weight:600;outline:none;cursor:pointer;}
 .tb-sel option{color:#101828;}
 .theme-dot{width:30px;height:30px;border-radius:50%;border:1.5px solid rgba(255,255,255,.35);
-  background:transparent;color:#ffd88a;display:grid;place-items:center;cursor:pointer;flex:none;transition:all .15s;}
+  background:transparent;color:#ffd88a;display:grid;place-items:center;cursor:pointer;flex:none;transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,opacity .15s,transform .15s;}
 .theme-dot:hover{border-color:#ffd88a;background:rgba(255,255,255,.08);}
 
 /* ---- light toolbar with the live figures ---- */
@@ -607,7 +607,7 @@ table.summary{font-size:12px;}
   opacity:0;border:0;padding:0;margin:0;pointer-events:none;}
 .datefld .dbtn{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:21px;height:21px;
   border:none;background:transparent;color:var(--text-muted);cursor:pointer;display:grid;place-items:center;
-  border-radius:5px;padding:0;transition:all .12s;}
+  border-radius:5px;padding:0;transition:background-color .12s,border-color .12s,color .12s,box-shadow .12s,opacity .12s,transform .12s;}
 .datefld .dbtn:hover{background:var(--surface-3);color:var(--accent);}
 .datefld .dbtn .icon{width:14px;height:14px;}
 
@@ -650,7 +650,7 @@ table.matrix tr.meta-row td{font-size:10.5px;}
 
 /* ---------- DOCUMENT IMPORT ---------- */
 .dropzone{border:2px dashed var(--line-2);border-radius:14px;background:var(--surface-2);
-  padding:34px 20px;text-align:center;cursor:pointer;transition:all .18s;}
+  padding:34px 20px;text-align:center;cursor:pointer;transition:background-color .18s,border-color .18s,color .18s,box-shadow .18s,opacity .18s,transform .18s;}
 .dropzone:hover{border-color:var(--accent);background:var(--accent-soft);}
 .dropzone.drag{border-color:var(--accent);background:var(--accent-soft);transform:scale(1.005);}
 .dz-t{font-size:15px;font-weight:800;color:var(--text-strong);margin-top:9px;}
@@ -754,7 +754,7 @@ table.matrix tr.meta-row td{font-size:10.5px;}
 .rpt-grp{font-size:10px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--text-muted);
   margin:12px 0 5px;}
 .rpt-item{display:flex;align-items:center;gap:9px;padding:6px 9px;border:1px solid var(--line);
-  border-radius:7px;margin-bottom:5px;cursor:pointer;background:var(--surface-2);transition:all .12s;}
+  border-radius:7px;margin-bottom:5px;cursor:pointer;background:var(--surface-2);transition:background-color .12s,border-color .12s,color .12s,box-shadow .12s,opacity .12s,transform .12s;}
 .rpt-item:hover{border-color:var(--line-2);}
 .rpt-item.on{border-color:var(--accent);background:var(--accent-soft);}
 .rpt-item input{accent-color:var(--blue);flex:none;}
@@ -1110,6 +1110,7 @@ html[data-v25-surface="oled"][data-theme] body *:has(> nav#v23SuitePrimaryNav){ 
   .panel[id^="panel-"].active, [role="tabpanel"]:not([hidden]), #mtB.open, #mtDocs.open { animation: none !important; }
 }
 </style>
+<style id="mt-polish-5740">/* 57.40 (tools/polish-pages.py): figures typed into the worksheet tables sit on the same right edge as the totals under them */table .cell-input[inputmode="decimal"]:not(.yr-in){text-align:right}</style>
 </head>
 <body>
 
