@@ -4,9 +4,16 @@ Every change, by the day it was released (newest first), then by section of the 
 the full release notes are in [CHANGELOG.md](CHANGELOG.md). The same list is on the site: https://jcodomo.github.io/mtgcalc/changelog.html
 This file is built from CHANGELOG.md with `npm run changelog`.
 
-## 2026-12-08 - Release 57.41, 57.42
+## 2026-12-08 - Release 57.41, 57.42, 57.43
+
+### Income Calculator
+- (57.43) **Two new statements** for every style: IRS e-file acceptances attached (Form 9325), and income checked against source documents (W-2s and 1099s, or what you type). A **Firm legal name (second line)** box is added under Firm.
 
 ### Document Builder
+- (57.43) **CPA / tax preparer letter - reads a letter written for the client:** drop a tax preparer's letter (scan, photo, PDF or text), with or without the IRS e-file acknowledgements (Form 9325) behind it. Besides the preparer's name, firm, address, phone, fax, email and PTIN, it now reads a firm name set over several lines and the legal name under it, a floor or suite line between the street and the city (a raised "2nd" read as "2M" is put back), the client on the "Re:" line, the preparer under the sign-off and their role (tax preparer, CPA, enrolled agent), whether it is written as I or We, how the business files (Schedule C, LLC, partnership, S or C corporation) and since when, the tax years the IRS accepted, the statements the letter makes (switched on, the others off), the source documents named, the closing sentence and the sign-off. The firm's phone and website come from the letter, never from the IRS pages. A letter about someone other than the clients already entered gives only the preparer's details, and says so.
+- (57.43) **New style - Centered letterhead:** the firm's name stacked in bold in the middle with the address, phone and email under it, the date centered, a "Re:" line, "To whom it may concern," one indented paragraph in the letter's words (the preparer for the client, how and since when the business has operated, good standing and current with all tax filings, the IRS acceptance letters attached for the prior years, income substantiated from source documents), the closing sentence centered and the sign-off and name on the right, in Times. Its signature line can be signed or left off like every other.
+- (57.43) Loads with doc-builder.js?v=57.43 (mt-build-lazy.js?v=57.43 on the pages that load it).
+- (57.43) Test: tests/doc-builder-cpa-read.browser.js (sample data: the reader on a letter with acknowledgements, an older letterhead and acknowledgements alone; the drop box with a text file, a letter about someone else and a picture read with OCR; the Centered letterhead look in I and We; the new statements in another style; Download PDF) - 34 of 34 pass. tests/doc-builder-lines.browser.js 184 of 184 (44 looks); tests/doc-builder-signing.browser.js 260 of 260.
 - (57.42) **Document Builder:** a name typed in that adds or changes a signature line (an owner, a second borrower, a co-signer) now shows in the Signatures list - with its × - as soon as the page shows it. Before, the list caught up only when the form was next redrawn, so a line just added could not be left off straight away. The list is not redrawn while you are working inside it.
 - (57.41) **Profit and loss - accounting basis can be left off:** pick **None** (or leave it blank) and the heading shows only the period. A blank basis used to print a stray " · basis". A basis typed as "Cash basis" is no longer printed as "Cash basis basis". The period line also prints only what is filled in.
 - (57.41) Loads with doc-builder.js?v=57.41 (mt-build-lazy.js?v=57.41 on the 24 pages that load it).
@@ -17,7 +24,7 @@ This file is built from CHANGELOG.md with `npm run changelog`.
 - (57.41) **Profit and loss - Signature lines:** a new choice next to Prepared by: the preparer, and the owner when someone else prepared it (as before); preparer only; owner only; or none. An owner name brought in from the loan file no longer has to appear on the statement.
 
 ### Search, layout & pages
-- (57.42) Loads with doc-builder.js?v=57.42 (mt-build-lazy.js?v=57.42 on the 24 pages that load it).
+- (57.42) Loads with doc-builder.js?v=57.43 (mt-build-lazy.js?v=57.43 on the 24 pages that load it).
 
 ### Tests & checks
 - (57.42) Test: tests/doc-builder-lines.browser.js checks it (181 of 181 pass); tests/doc-builder-signing.browser.js 255 of 255.

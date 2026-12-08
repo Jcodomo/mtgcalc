@@ -2379,16 +2379,16 @@
      letterheads, a logo, statements switched on and off, your own statements, the businesses from the Income Calculator,
      and the preparer's details read from an earlier letter. */
   var CPA_STYLES = [['letterhead', 'Firm letterhead - centered name, "based upon the records available to us" list'], ['certify', 'Certification letter - "CPA LETTER" title, narrative paragraphs'], ['sideband', 'Side-band letterhead - colored band, firm block on the right'], ['modern', 'Modern - firm bar, facts table, statements'], ['brief', 'Brief - logo left, short confirmation'],
-    ['reblock', 'Ownership & liquidity - logo, "Re:" block, footer address bar'], ['split', 'Good standing & wages - logo box left, preparer right'], ['transmittal', 'Return transmittal - returns prepared, no balance due']];
+    ['reblock', 'Ownership & liquidity - logo, "Re:" block, footer address bar'], ['split', 'Good standing & wages - logo box left, preparer right'], ['transmittal', 'Return transmittal - returns prepared, no balance due'], ['centered', 'Centered letterhead - firm name stacked in the middle, "Re:" line, one paragraph, signed on the right']];
   var CPA_ENT = ['Sole proprietorship (Schedule C)', 'Single-member LLC (Schedule C)', 'LLC taxed as a partnership (Form 1065)', 'Partnership (Form 1065)', 'S corporation (Form 1120-S)', 'C corporation (Form 1120)'];
   var CPA_ST = [['stSince', 'Years we have prepared the returns'], ['stOwner', 'Ownership'], ['stEst', 'When the business started / self-employed since'], ['stPrior', 'How it filed before (e.g. Schedule C before the LLC)'], ['stStanding', 'Active and in good standing'],
-    ['stTaxes', 'Current on tax obligations'], ['stFunds', 'Use of business funds will not harm the business'], ['stAccess', 'Full access to the business account'], ['stOngoing', 'Business is stable and ongoing'], ['stDebts', 'Debts paid by the business'], ['stExt', 'Extension filed'], ['stWage', 'Wage income on the return (owner-officer wages)'], ['stExplain', 'Explanation the lender asked for'], ['stDisclaim', 'Prepared for mortgage purposes (disclaimer)']];
+    ['stTaxes', 'Current on tax obligations'], ['stAck', 'IRS e-file acceptances attached (Form 9325)'], ['stSubst', 'Income checked against source documents (W-2s, 1099s)'], ['stFunds', 'Use of business funds will not harm the business'], ['stAccess', 'Full access to the business account'], ['stOngoing', 'Business is stable and ongoing'], ['stDebts', 'Debts paid by the business'], ['stExt', 'Extension filed'], ['stWage', 'Wage income on the return (owner-officer wages)'], ['stExplain', 'Explanation the lender asked for'], ['stDisclaim', 'Prepared for mortgage purposes (disclaimer)']];
   B.cpa = {
     label: 'CPA / tax preparer letter', sub: 'Self-employment, ownership, use of business funds',
     init: function () {
-      var f = file(), y = new Date().getFullYear(), d = {style: 'letterhead', date: dateFromPicker(iso()), voice: 'I', cred: 'CPA', prepName: '', firm: '', firmAddr1: '', firmAddr2: '', firmPhone: '', firmFax: '', firmEmail: '', firmWeb: '', license: '', ptin: '', members: '',
+      var f = file(), y = new Date().getFullYear(), d = {style: 'letterhead', date: dateFromPicker(iso()), voice: 'I', cred: 'CPA', prepName: '', firm: '', firmAddr1: '', firmAddr2: '', firmPhone: '', firmFax: '', firmEmail: '', firmWeb: '', firm2: '', license: '', ptin: '', members: '',
         clients: f.borrowers.length ? f.borrowers.map(function (n) { return {name: n}; }) : [{name: ''}], title: 'Mr.', ssn4: '', biz: '', ent: CPA_ENT[0], ownPct: '100', bizType: '', bizAddr: '', bizPhone: '', estDate: '', selfSince: '', since: String(y - 3), years: (y - 2) + ' and ' + (y - 1), priorForm: '', priorUntil: '',
-        state: stateName(f.state), fundsAmt: '', acct: '', debts: '', extYear: String(y - 1), explain: '', extra: [''], closing: 'Should you require any additional information, please feel free to contact ' + 'me.', signoff: 'Sincerely,', biz2: '', wageAmt: '', wageLine: 'Line 7 of Form 1120-S', wageTitle: 'president and sole owner', returnsList: 'U.S. Return of Partnership Income (Form 1065)\nNew York Partnership Return (Form IT-204)', fedForm: (y - 1) + ' Form 1065', stForm: 'New York ' + (y - 1) + ' Form IT-204', clientAddr: '', color: '#2f5d50', logo: '', logoSize: '52', logoPos: 'left'};
+        state: stateName(f.state), fundsAmt: '', acct: '', debts: '', extYear: String(y - 1), explain: '', extra: [''], substDocs: 'W-2s and 1099s', closing: 'Should you require any additional information, please feel free to contact ' + 'me.', signoff: 'Sincerely,', biz2: '', wageAmt: '', wageLine: 'Line 7 of Form 1120-S', wageTitle: 'president and sole owner', returnsList: 'U.S. Return of Partnership Income (Form 1065)\nNew York Partnership Return (Form IT-204)', fedForm: (y - 1) + ' Form 1065', stForm: 'New York ' + (y - 1) + ' Form IT-204', clientAddr: '', color: '#2f5d50', logo: '', logoSize: '52', logoPos: 'left'};
       CPA_ST.forEach(function (x) { d[x[0]] = /stSince|stOwner|stEst|stStanding|stTaxes|stDisclaim/.test(x[0]); });
       return d;
     },
@@ -2404,6 +2404,8 @@
       if (s.stPrior && s.priorForm) L.push('Prior to ' + (s.priorUntil ? when(s.priorUntil) : 'its formation') + ', the business operated and filed its federal income tax returns as ' + s.priorForm + '.');
       if (s.stStanding) L.push('The business is currently open, operating and in good standing' + (s.state ? ' in the State of ' + s.state : '') + (s.bizAddr ? ', with its address at ' + s.bizAddr : '') + (s.bizPhone ? ' and phone number ' + s.bizPhone : '') + '.');
       if (s.stTaxes) L.push('To the best of ' + my + ' knowledge, ' + c + ' ' + are + ' current with all federal and state tax obligations, and no balance is due' + (s.years ? ' for tax years ' + s.years : '') + '.');
+      if (s.stAck) { var yl0 = String(s.years || '').match(/\b(?:19|20)\d{2}\b/g) || []; L.push('The IRS e-file acknowledgements (Form 9325)' + (yl0.length ? ' for tax year' + (yl0.length > 1 ? 's ' : ' ') + String(s.years).trim() : '') + ' are attached, confirming that the returns were filed and accepted.'); }
+      if (s.stSubst) L.push('The income reported in the returns was substantiated from primary source documents' + (String(s.substDocs || '').trim() ? ', including ' + String(s.substDocs).trim() : '') + ', which can be provided by the taxpayer.');
       if (s.stFunds) L.push('Based on ' + my + ' review of the business\'s financial records, the business has sufficient funds' + (s.fundsAmt ? ' (approximately ' + (N(s.fundsAmt) ? usd(s.fundsAmt) : s.fundsAmt) + ')' : '') + ' available, and the withdrawal of ' + (s.fundsAmt ? 'these funds' : 'business funds') + ' toward ' + (cl.length > 1 ? 'their' : 'the') + ' home purchase will not have a material adverse effect on the ongoing operations or financial stability of the business.');
       if (s.stAccess) L.push(c + ' ' + has + ' full access to the business bank account' + (s.acct ? ' (' + s.acct + ')' : 's') + ' and may use those funds without affecting ' + (cl.length > 1 ? 'their' : 'the') + ' personal finances.');
       if (s.stOngoing) L.push('Based on ' + my + ' review of the financial records and tax filings, the business is stable and ongoing, and ' + I + ' have no knowledge of any plan to close or sell it.');
@@ -2417,10 +2419,10 @@
     form: function () {
       var b = 'cpa', s = drafts[b], S0 = G('S'), biz = S0 ? (S0.schc || []).concat(S0.corp || []).filter(function (x) { return x.name; }) : [];
       var conds = (drafts.commit && drafts.commit.conditions || []).filter(function (c) { return /CPA|tax\s*preparer|accountant/i.test(c.text || ''); });
-      return dropZone('cpafile', 'Drop an earlier letter from this preparer, or the approval', 'An earlier CPA letter: the preparer\'s name, firm, address, phone, fax, email and PTIN are filled in. An approval or condition list: the CPA conditions are listed so the letter answers them.') +
+      return dropZone('cpafile', 'Drop an earlier letter from this preparer, or the approval', 'An earlier CPA letter: the preparer\'s name, firm, address, phone, fax, email and PTIN are filled in. A letter for this client, with or without its IRS e-file acknowledgements (Form 9325): also the client, how the business files and since when, the tax years and the statements it makes. An approval or condition list: the CPA conditions are listed so the letter answers them.') +
         (conds.length || (s.condList || []).length ? '<fieldset><legend>What the conditions ask the CPA for</legend>' + (s.condList || conds.map(function (c) { return (c.cat ? c.cat + ' - ' : '') + c.text; })).map(function (t, i) { return '<div class="row" style="align-items:flex-start;gap:8px;margin-bottom:6px"><button type="button" class="btn" data-a="cpaUse" data-t="' + esc(t) + '">Answer it</button><div class="note" style="margin:0">' + esc(t) + '</div></div>'; }).join('') + '</fieldset>' : '') +
         '<fieldset><legend>Layout</legend><div class="g">' + field(b, 'style', 'Style', {type: 'select', options: CPA_STYLES, wide: 1}) + field(b, 'date', 'Date', {type: 'date'}) + field(b, 'voice', 'Written as', {type: 'select', options: [['I', 'I (the preparer)'], ['We', 'We (the firm)']]}) + field(b, 'color', 'Accent color', {list: ['#2f5d50', '#1f3a5f', '#6b2c2c', '#333333']}) + '</div></fieldset>' + logoBlock(b) +
-        '<fieldset><legend>Preparer</legend><div class="g">' + field(b, 'prepName', 'Name', {list: hist('prepName')}) + field(b, 'cred', 'Credential', {list: ['CPA', 'EA (Enrolled Agent)', 'Tax Preparer', 'CPA, CGMA', 'Attorney']}) + field(b, 'firm', 'Firm', {list: hist('firm')}) + field(b, 'license', 'License #') + field(b, 'ptin', 'PTIN', {list: hist('ptin')}) +
+        '<fieldset><legend>Preparer</legend><div class="g">' + field(b, 'prepName', 'Name', {list: hist('prepName')}) + field(b, 'cred', 'Credential', {list: ['CPA', 'EA (Enrolled Agent)', 'Tax Preparer', 'CPA, CGMA', 'Attorney']}) + field(b, 'firm', 'Firm', {list: hist('firm')}) + field(b, 'firm2', 'Firm legal name (second line)', {ph: 'e.g. Sample Tax Group LLC'}) + field(b, 'license', 'License #') + field(b, 'ptin', 'PTIN', {list: hist('ptin')}) +
         field(b, 'firmAddr1', 'Street address', {addrPair: 'firmAddr2'}) + field(b, 'firmAddr2', 'City, state ZIP') + field(b, 'firmPhone', 'Phone') + field(b, 'firmFax', 'Fax') + field(b, 'firmEmail', 'Email') + field(b, 'firmWeb', 'Website') + field(b, 'members', 'Partners / memberships (letterhead)', {type: 'textarea', wide: 1, rows: 2, ph: 'One per line, e.g. Members - New York State Society of CPAs'}) + '</div></fieldset>' +
         people(b, 'clients', 'Clients (borrowers)', 4) +
         '<fieldset><legend>Business</legend>' + (biz.length ? '<div class="row" style="margin-bottom:6px">' + biz.map(function (x, i) { return '<button type="button" class="btn" data-a="cpaBiz" data-i="' + i + '">Use ' + esc(x.name) + '</button>'; }).join('') + '</div>' : '') + '<div class="g">' +
@@ -2429,7 +2431,7 @@
         '<fieldset><legend>Wages and return transmittal</legend><div class="g">' + field(b, 'wageAmt', 'Wages reported') + field(b, 'wageLine', 'Reported on', {list: ['Line 7 of Form 1120-S', 'Line 7 of Schedule C (and Line 7 of Form 1120-S)', 'Line 12 of Form 1120', 'Line 1 of Form W-2']}) + field(b, 'wageTitle', 'Owner\'s role', {list: ['president and sole owner', 'managing member', 'officer and shareholder']}) +
           field(b, 'clientAddr', 'Client mailing address (transmittal)', {type: 'textarea', wide: 1, rows: 2}) + field(b, 'returnsList', 'Returns prepared (one per line)', {type: 'textarea', wide: 1, rows: 3}) + field(b, 'fedForm', 'Federal return') + field(b, 'stForm', 'State return') + '</div></fieldset>' +
         '<fieldset><legend>Statements in the letter</legend><div class="g">' + CPA_ST.map(function (x) { return field(b, x[0], x[1], {type: 'check'}); }).join('') + '</div><div class="g" style="margin-top:8px">' +
-        field(b, 'priorForm', 'Filed before as', {ph: 'a sole proprietorship on Schedule C'}) + field(b, 'priorUntil', 'Until', {type: 'date'}) + field(b, 'fundsAmt', 'Business funds to be used (optional)') + field(b, 'acct', 'Business account', {ph: 'Chase checking ending 8720'}) + field(b, 'debts', 'Debts paid by the business', {wide: 1}) + field(b, 'extYear', 'Extension filed for') +
+        field(b, 'priorForm', 'Filed before as', {ph: 'a sole proprietorship on Schedule C'}) + field(b, 'priorUntil', 'Until', {type: 'date'}) + field(b, 'fundsAmt', 'Business funds to be used (optional)') + field(b, 'acct', 'Business account', {ph: 'Chase checking ending 8720'}) + field(b, 'debts', 'Debts paid by the business', {wide: 1}) + field(b, 'extYear', 'Extension filed for') + field(b, 'substDocs', 'Source documents the income was checked against', {ph: 'W-2s and 1099s'}) +
         field(b, 'explain', 'Explanation the lender asked for', {type: 'textarea', wide: 1, rows: 3, ph: 'e.g. The client reported two Schedule C businesses for 2025 because ...'}) + '</div>' +
         '<div class="note" style="margin-top:8px">Your own statements:</div>' + s.extra.map(function (t, i) { return '<div class="row" style="gap:6px;margin-bottom:4px"><textarea data-b="cpa" data-list="extra" data-i="' + i + '" rows="2" style="flex:1">' + esc(t) + '</textarea>' + (s.extra.length > 1 ? '<button type="button" class="x" data-a="rm" data-b="cpa" data-list="extra" data-i="' + i + '">Remove</button>' : '') + '</div>'; }).join('') +
         '<button type="button" class="btn" data-a="add" data-b="cpa" data-list="extra">+ Add a statement</button><div class="g" style="margin-top:8px">' + field(b, 'closing', 'Closing sentence', {wide: 1}) + field(b, 'signoff', 'Sign-off', {list: ['Sincerely,', 'Very truly yours,', 'Regards,', 'Respectfully,']}) + '</div></fieldset>' + fmtFields(b);
@@ -2485,11 +2487,36 @@
           (s.fedForm ? '<p><b>Federal Filing Instructions</b></p><p class="cphl">Your ' + esc(s.fedForm) + ' shows no balance due.</p>' : '') + (s.stForm ? '<p><b>State Filing Instructions</b></p><p class="cphl">Your ' + esc(s.stForm) + ' shows no balance due.</p>' : '') +
           L.filter(function (t) { return !/^(I|We) have prepared the federal/.test(t); }).map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + disc +
           '<p>If you have any questions, or if we can be of assistance in any way, please call.</p><p>' + esc(s.signoff || 'Sincerely,') + '</p><p>' + esc((s.firm || '').toUpperCase()) + '</p></div>';
+      } else if (st === 'centered') {
+        /* 57.43: a tax preparer's own letterhead - the firm's name stacked in the middle with the address, phone and email
+           under it, the date centered, a "Re:" line, one indented paragraph, the closing sentence centered and the sign-off
+           on the right */
+        var hd = esc(s.firm || s.prepName || 'Firm Name'); if (hd.length > 16) hd = hd.replace(/\s+(&amp;|and)\s+/i, '<br>$1 ');
+        var sup = function (t) { return esc(t).replace(/\b(\d+)(st|nd|rd|th)\b/gi, '$1<sup>$2</sup>'); };
+        var cAddr = String(s.firmAddr1 || '').split(/,\s*(?=(?:suite|ste\.?|floor|fl\.?|office|unit|room|rm\.?|#|\d+(?:st|nd|rd|th)\s+fl(?:oor)?)\b)/i).concat([s.firmAddr2]).filter(function (x) { return String(x || '').trim(); }).map(sup)
+          .concat([s.firmPhone ? esc(s.firmPhone) : '', s.firmFax ? 'Fax ' + esc(s.firmFax) : '', s.firmEmail ? esc(s.firmEmail) : '', s.firmWeb ? esc(s.firmWeb) : '']).filter(Boolean).join('<br>');
+        var role = isCpa ? 'certified public accountant' : /\bEA\b|enrolled/i.test(s.cred || '') ? 'enrolled agent' : /attorney/i.test(s.cred || '') ? 'attorney' : 'tax preparer', many = cl.length > 1;
+        var P1 = [we ? 'We are the ' + role + 's for ' + c + '.' : 'I am the ' + role + ' for ' + c + '.'];
+        if (s.stEst || s.stOwner) {
+          var e0 = String(s.ent || CPA_ENT[0]).replace(/^sole proprietorship/i, 'sole proprietor').replace(/^[A-Z](?=[a-z])/, function (m) { return m.toLowerCase(); }), sv = s.selfSince || s.estDate, op = N(s.ownPct);
+          P1.push(c + (many ? ' have' : ' has') + ' operated ' + (s.biz ? s.biz + ' ' : '') + 'as ' + (/^(?:[aeiou]|S\s|LLC)/i.test(e0) ? 'an ' : 'a ') + e0 + (sv ? ' from ' + when(sv) + ' to the current date' : s.since ? ' since ' + s.since : '') +
+            (s.stOwner && op && op < 100 ? ', with ' + (many ? 'a combined ' : 'an ') + 'ownership interest of ' + String(s.ownPct).replace(/%?$/, '%') : '') + '.');
+        }
+        if (s.stStanding || s.stTaxes) P1.push(s.stStanding ? 'The business is in good standing' + (s.state ? ' in the State of ' + s.state : '') + (s.stTaxes ? ', and current with all tax filings.' : '.') : c + (many ? ' are' : ' is') + ' current with all tax filings.');
+        var yl = String(s.years || '').match(/\b(?:19|20)\d{2}\b/g) || [];
+        if (s.stAck) P1.push('Attached below are the acceptance letters from the IRS confirming ' + (s.stStanding || s.stTaxes ? 'this' : 'that the returns were filed') + ' for ' + (yl.length > 1 ? 'the prior ' + yl.length + ' years (' + String(s.years).trim() + ')' : yl.length ? 'tax year ' + yl[0] : 'the years prepared') + '.');
+        if (s.stSubst) P1.push('The income reported in the returns was substantiated from primary source documents' + (String(s.substDocs || '').trim() ? ' including ' + String(s.substDocs).trim() : '') + ', which can be provided to you by the taxpayer.');
+        var rest = B.cpa.stmts(Object.assign({}, s, {stEst: false, stOwner: false, stStanding: false, stTaxes: false, stAck: false, stSubst: false}));
+        var cl0 = String(s.closing || '').trim(); if (cl0 === 'Should you require any additional information, please feel free to contact me.') cl0 = 'If you should have any questions, please do not hesitate to contact me.'; if (we) cl0 = cl0.replace(/\bme\.$/, 'us.');
+        var nmLine = (!s.cred || /^tax preparer$/i.test(String(s.cred).trim()) ? esc(s.prepName || '') : credLine) || esc(s.firm || '');
+        body = '<div class="cpc">' + (lg ? '<div class="cplg">' + lg + '</div>' : '') + '<div class="cpcn">' + hd + '</div>' + (String(s.firm2 || '').trim() ? '<div class="cpcn">' + esc(s.firm2) + '</div>' : '') + (cAddr ? '<div class="cpca">' + cAddr + '</div>' : '') + '<div class="cpcd">' + esc(when(s.date)) + '</div></div>' +
+          '<p class="cpcre">Re: ' + esc(c) + '</p><p>To whom it may concern,</p><p class="cpci">' + esc(P1.join(' ')) + '</p>' + (rest.length ? '<p class="cpci">' + esc(rest.join(' ')) + '</p>' : '') + disc +
+          (cl0 ? '<p class="cpcc">' + esc(cl0) + '</p>' : '') + '<div class="cpcs"><p style="margin:0">' + esc(s.signoff || 'Sincerely,') + '</p><div class="cps"></div><div>' + nmLine + '</div>' + (ids ? '<div class="cpm">' + ids + '</div>' : '') + '</div>';
       } else {
         body = '<div class="cpbr">' + (lg || '') + '<div><b>' + esc(s.firm || '') + '</b><div class="cpm">' + [s.firmAddr1, s.firmAddr2, s.firmPhone].filter(Boolean).map(esc).join(' &middot; ') + '</div></div></div><p>' + esc(when(s.date)) + '</p>' + hello +
           '<p>' + L.map(esc).join(' ') + '</p>' + disc + bye + sig;
       }
-      return page(st === 'certify' || st === 'transmittal' || st === 'split' ? 'tnr' : st === 'sideband' ? 'geo' : 'cal', caseHtml(body, s), CSS_CPA + fmtCss(s));
+      return page(st === 'certify' || st === 'transmittal' || st === 'split' || st === 'centered' ? 'tnr' : st === 'sideband' ? 'geo' : 'cal', caseHtml(body, s), CSS_CPA + fmtCss(s));
     }
   };
   var CSS_CPA = 'p{margin:0 0 .14in;line-height:1.42}.cph{font-weight:700;margin-top:.15in}.cps{border-bottom:1px solid #000;width:2.8in;height:34px;margin:.06in 0 3px}.cpm{font-size:9pt;color:#444}.cpd{font-size:9.5pt;color:#333}' +
@@ -2501,17 +2528,73 @@
     '.cpbr{display:flex;gap:14px;align-items:center;border-bottom:1px solid #999;padding-bottom:8px;margin-bottom:.3in}' +
     '.cpn4{font-size:24pt;font-weight:700;color:var(--c);margin-bottom:.45in}table.cpre{border-collapse:collapse;margin:.1in 0 .3in .4in;font-size:12pt}table.cpre td{vertical-align:top;padding:0 18px 0 0;line-height:1.35}.cpfb{position:absolute;left:1in;right:1in;bottom:.45in;border-top:1px solid #7fb2dc;padding-top:6px;display:flex;justify-content:space-between;font-size:8pt;color:#333}.cpfb b{color:var(--c)}' +
     '.cpsp{display:flex;justify-content:space-between;align-items:flex-start}.cpsx .lg{max-width:2.2in}.cpbox{border:1.5px solid #000;padding:8px 14px;font-size:14pt;text-align:center;max-width:2.2in}.cpsr{text-align:left;max-width:3.3in}.cpn5{font-size:18pt;font-weight:700}.cpcr{font-size:10pt;letter-spacing:.06em;text-transform:uppercase}' +
-    '.cptr{border:2px solid #000;padding:.3in .35in;min-height:9in}.cptrh{text-align:center;font-size:12.5pt;margin-bottom:.3in;line-height:1.3}.cptl{margin:0 0 .14in .4in;line-height:1.4}.cphl{background:#fff35c;display:inline}' + CSS_LOGO;
-  /* an earlier letter from this preparer: name, firm, address, phone, fax, email, PTIN */
+    '.cptr{border:2px solid #000;padding:.3in .35in;min-height:9in}.cptrh{text-align:center;font-size:12.5pt;margin-bottom:.3in;line-height:1.3}.cptl{margin:0 0 .14in .4in;line-height:1.4}.cphl{background:#fff35c;display:inline}' +
+    '.cpc{text-align:center;line-height:1.24}.cpcn{font-size:16pt;font-weight:700;line-height:1.18}.cpca{margin-top:2px;line-height:1.3}.cpca sup{font-size:.62em;line-height:0}.cpcd{margin-top:.2in}p.cpcre{margin-top:.6in}p.cpci{text-indent:.5in}p.cpcc{text-align:center;margin-top:.3in}.cpcs{margin-left:58%;line-height:1.3}.cpcs .cps{border-bottom-color:transparent;width:2.3in;height:52px}' + CSS_LOGO;
+  /* an earlier letter from this preparer: name, firm, address, phone, fax, email, PTIN. 57.43: also a letter written for this
+     client, with its IRS e-file acknowledgements (Form 9325) behind it - a firm name set over several lines, a floor or suite
+     line, the client on the "Re:" line, how the business files and since when, the tax years the IRS accepted, the statements
+     the letter makes, its closing sentence and sign-off. The firm's phone, email and website come from the letter, never from
+     the IRS pages. */
+  var MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December';
   function parseCpaLetter(text) {
-    var T = String(text || ''), g = function (re) { var m = T.match(re); return m ? m[1].trim() : ''; }, o = {};
+    var T = String(text || '').replace(/\r/g, ''), o = {}, cut = T.search(/Department of the Treasury\s*[-–—]?\s*Internal Revenue Service|Acknowledg(?:e)?ment and General Information for/i), Lt = cut > 0 ? T.slice(0, cut) : cut === 0 ? '' : T;
+    var g = function (re) { var m = Lt.match(re); return m ? m[1].trim() : ''; }, tc = function (x) { return /[a-z]/.test(x) ? x : x.toLowerCase().replace(/(^|[\s'-])([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); }); };
+    var ord = function (n) { n = +n; return n + (n % 100 > 10 && n % 100 < 14 ? 'th' : {1: 'st', 2: 'nd', 3: 'rd'}[n % 10] || 'th'); }, i;
     o.ptin = g(/PTIN\s*(?:No\.?|#)?:?\s*(P\d{8})/i); o.license = g(/License\s*(?:No\.?|#)\s*:?\s*([A-Z0-9-]{4,})/i);
-    o.firmEmail = g(/([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/); o.firmWeb = g(/\b(www\.[A-Za-z0-9.-]+\.[A-Za-z]{2,})/i);
-    var ph = T.match(/\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}/g) || []; var fx = g(/Fax:?\s*(\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4})/i); o.firmFax = fx; o.firmPhone = (ph.filter(function (p) { return p.replace(/\D/g, '') !== fx.replace(/\D/g, ''); })[0] || '').trim();
-    var nm = T.match(/\n\s*([A-Z][a-z]+(?:\s[A-Z]\.?)?(?:\s[A-Z][A-Za-z'-]+){1,2}),?\s*(CPA|EA|C\.P\.A\.)\b/); if (nm) { o.prepName = nm[1]; o.cred = nm[2].replace(/\./g, '') === 'CPA' ? 'CPA' : 'EA (Enrolled Agent)'; }
-    var ad = T.match(/\n\s*(\d{1,6}[A-Za-z0-9 .'#-]{3,60})\s*\n\s*([A-Za-z .'-]{2,40},\s*[A-Z]{2}\s+\d{5})/) || T.match(/(\d{1,6}\s[A-Za-z0-9 .'#-]{3,50}),?\s+([A-Za-z .'-]{2,40},\s*(?:NY|NJ|CT|FL|PA|CA|TX|MA|[A-Z]{2})\s+\d{5})/);
-    if (ad) { o.firmAddr1 = ad[1].trim(); o.firmAddr2 = ad[2].trim(); }
-    var first = T.split('\n').map(function (l) { return l.trim(); }).filter(Boolean)[0] || ''; if (/(&|CPA|C\.P\.A|LLP|LLC|Inc|Co\.?|Group|Associates|Tax|Accounting|Solutions)/i.test(first) && first.length < 70 && !/letter/i.test(first)) o.firm = first.replace(/\s{2,}/g, ' ');
+    o.firmEmail = g(/([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/); o.firmWeb = g(/\b(www\.(?!irs\.gov)[A-Za-z0-9.-]+\.[A-Za-z]{2,})/i);
+    var ph = Lt.match(/(?<![\d-])\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}(?!\d)/g) || [], fx = g(/Fax:?\s*(\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4})/i); o.firmFax = fx; o.firmPhone = (ph.filter(function (p) { return p.replace(/\D/g, '') !== fx.replace(/\D/g, ''); })[0] || '').trim();
+    var nm = Lt.match(/\n\s*([A-Z][a-z]+(?:\s[A-Z]\.?)?(?:\s[A-Z][A-Za-z'-]+){1,2}),?\s*(CPA|EA|C\.P\.A\.)\b/); if (nm) { o.prepName = nm[1]; o.cred = nm[2].replace(/\./g, '') === 'CPA' ? 'CPA' : 'EA (Enrolled Agent)'; }
+    /* the letterhead: the firm's lines, then the street, any floor or suite line, and the city line */
+    var lines = Lt.split('\n').map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean), ci = -1, si = -1;
+    var CITY = /^([A-Za-z][A-Za-z .'-]{1,40}),?\s+([A-Z]{2})\.?,?\s+(\d{5}(?:-\d{4})?)$/, SUITE = /^(?:suite|ste\b|floor|fl\b|office|unit|room|rm\b|#|p\.?\s?o\.?\s?box|\d{1,3}\s*(?:st|nd|rd|th|m|™|"|”|°|\^)?\s+(?:floor|fl)\b)/i;
+    for (i = 0; i < Math.min(lines.length, 16); i++) if (CITY.test(lines[i])) { ci = i; break; }
+    for (i = ci - 1; ci > 0 && i >= Math.max(0, ci - 3); i--) if (/^\d{1,6}[A-Za-z]?\s+[A-Za-z0-9]/.test(lines[i]) && !SUITE.test(lines[i]) && !/\b(LLC|L\.L\.C\.|Inc\.?|Corp\.?|LLP|PLLC|P\.C\.|Ltd\.?)$/i.test(lines[i])) { si = i; break; }
+    if (si >= 0) {
+      var suite = lines.slice(si + 1, ci).join(' ').replace(/^(\d{1,3})\s*(?:st|nd|rd|th|m|™|"|”|°|\^)?\s+(?=(?:floor|fl)\b)/i, function (m, n) { return ord(n) + ' '; }), cm = lines[ci].match(CITY), head = [];
+      o.firmAddr1 = lines[si] + (suite ? ', ' + suite : ''); o.firmAddr2 = cm[1].trim() + ', ' + cm[2] + ' ' + cm[3];
+      lines.slice(0, si).forEach(function (l) {
+        if (/certified public accountants?/i.test(l) && !o.cred) o.cred = 'CPA';
+        if (/^(re\b|date\b|to whom|dear\b|tel\b|phone|fax|e-?mail|www\.|\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4})|@|^(certified public accountants?|tax (preparation|services?|consultants?|preparers?)|enrolled agents?|accountants? (&|and) |members?\b)|letter$|^\d{1,2}\/\d{1,2}\/\d{2,4}$/i.test(l) || new RegExp('^(' + MONTHS + ')\\.?\\s+\\d{1,2},?\\s+\\d{4}$', 'i').test(l)) return;
+        if (head.length && (/^(&|and\b)/i.test(l) || /(&|\band)$/i.test(head[head.length - 1]))) head[head.length - 1] += ' ' + l; else head.push(l);
+      });
+      head.forEach(function (h) { var pn = h.match(/^([A-Z][A-Za-z'.-]+(?:\s+[A-Z][A-Za-z'.-]*){1,3}),\s*(CPA|EA|C\.P\.A\.)$/); if (pn) { if (!o.prepName) { o.prepName = tc(pn[1]); o.cred = /C\.?P\.?A/.test(pn[2]) ? 'CPA' : 'EA (Enrolled Agent)'; } } else if (!o.firm) o.firm = h; else if (!o.firm2) o.firm2 = h; });
+    } else {
+      var ad = Lt.match(/\n\s*(\d{1,6}[A-Za-z0-9 .'#-]{3,60})\s*\n\s*([A-Za-z .'-]{2,40},\s*[A-Z]{2}\s+\d{5})/) || Lt.match(/(\d{1,6}\s[A-Za-z0-9 .'#-]{3,50}),?\s+([A-Za-z .'-]{2,40},\s*(?:NY|NJ|CT|FL|PA|CA|TX|MA|[A-Z]{2})\s+\d{5})/);
+      if (ad) { o.firmAddr1 = ad[1].trim(); o.firmAddr2 = ad[2].trim(); }
+      var first = lines[0] || ''; if (/(&|CPA|C\.P\.A|LLP|LLC|Inc|Co\.?|Group|Associates|Tax|Accounting|Solutions)/i.test(first) && first.length < 70 && !/letter/i.test(first)) o.firm = first;
+    }
+    /* who the letter is about: the "Re:" line, "the tax preparer for ...", or the taxpayer on the IRS acknowledgement */
+    var flat = Lt.replace(/\s+/g, ' '), gi = flat.search(/to whom it may concern|\bdear\s/i), bd = gi >= 0 ? flat.slice(gi) : '', cl = [];
+    var re = g(/(?:^|\n)[ \t]*Re\s*:\s*([^\n]+)/i).replace(/\s*\(.*$|\s+[-–—|]\s+.*$|[.,;:]+$/g, '').trim();
+    if (re) { var two = re.match(/^([A-Za-z'.-]+(?:\s[A-Z]\.?)?)\s+(?:&|and)\s+([A-Za-z'.-]+(?:\s[A-Z]\.?)?)\s+([A-Za-z'.-]+)$/i); cl = two ? [two[1] + ' ' + two[3], two[2] + ' ' + two[3]] : re.split(/\s+(?:&|and)\s+/i); }
+    if (!cl.length && bd) { var fm = bd.match(/\b(?:tax preparer|accountant|CPA|enrolled agent|preparers|accountants)\s+for\s+([A-Z][a-z]+(?:\s[A-Z]\.?)?(?:\s[A-Z][A-Za-z'-]+){1,2})/); if (fm) cl = [fm[1]]; }
+    if (!cl.length) { var tp = T.match(/Taxpayer name:?\s*([A-Z][A-Z .'-]*?)\s*(?:&\s*([A-Z][A-Z .'-]*?))?\s*$/m); if (tp) { var p1 = tp[1].trim(), p2 = (tp[2] || '').trim(), ln = p2.split(' ').pop(); cl = p2 ? [/\s[A-Z]$|^[A-Z]+$/.test(p1) ? p1 + ' ' + ln : p1, p2] : [p1]; } }
+    o.clients = cl.map(function (n) { return tc(n.trim()); }).filter(function (n) { return n.length > 2; }).slice(0, 4);
+    /* the body: how it is written, the preparer's role, how the business files and since when, the statements it makes */
+    if (bd) {
+      var has = function (r) { return r.test(bd); };
+      if (/\bwe (?:are|have)\b/i.test(bd)) o.voice = 'We'; else if (/(?:^|[\s,])[I\[|l1!] (?:am|have)\b/.test(bd)) o.voice = 'I';
+      if (!o.cred) o.cred = has(/certified public accountant|\bam (?:the|a|your) CPA\b|\bare the CPAs\b/i) ? 'CPA' : has(/enrolled agent/i) ? 'EA (Enrolled Agent)' : has(/tax preparer/i) ? 'Tax Preparer' : '';
+      var clo = bd.match(/((?:If you (?:should )?have any (?:further |additional )?questions|Should you (?:have any (?:further |additional )?questions|require|need)|Please (?:do not|don['’]t) hesitate|Please feel free to (?:contact|call))[^.]*\.)/i); if (clo) o.closing = clo[1].trim();
+      o.ent = has(/single[- ]member LLC/i) ? CPA_ENT[1] : has(/\bS[- ]?corp(?:oration)?\b|1120-?S\b/i) ? CPA_ENT[4] : has(/\bC[- ]corp(?:oration)?\b|Form 1120\b(?!-)/i) ? CPA_ENT[5] : has(/partnership|Form 1065/i) ? (has(/\bLLC\b/) ? CPA_ENT[2] : CPA_ENT[3]) : has(/sole proprietor|Schedule C\b/i) ? CPA_ENT[0] : '';
+      var sm = bd.match(new RegExp('(?:operat(?:ed|ing)|self[- ]employed|in business|established|formed|started)[^.]{0,80}?\\b(?:from|since|on|in)\\s+((?:' + MONTHS + ')\\.?\\s+(?:\\d{1,2},?\\s+)?(?:19|20)\\d{2})', 'i'));
+      if (sm) o.selfSince = sm[1].replace(/\.(?=\s)/, '').replace(/^./, function (c) { return c.toUpperCase(); });
+      var sy = bd.match(/\bprepar(?:ed|ing)\b[^.]{0,100}\bsince\s+((?:19|20)\d{2})\b/i); if (sy) o.since = sy[1];
+      var sd = bd.match(/source documents?,?\s+including\s+([^.]*?)(?:,?\s+(?:which|that)\b|\.)/i); if (sd) o.substDocs = sd[1].replace(/\bW-?2['’]?s\b/gi, 'W-2s').replace(/\b1099['’]?s\b/g, '1099s').trim();
+      o.st = {stSince: !!sy, stOwner: has(/\b\d{1,3}(?:\.\d+)?\s*%|\bownership\b|\bowners? of\b/i), stEst: has(/\b(?:established|formed|organized|incorporated|in business since|self[- ]employed since|operat(?:ed|ing)\b[^.]{0,80}\b(?:from|since))/i), stPrior: false,
+        stStanding: has(/good standing/i), stTaxes: has(/current (?:with|on) (?:all )?(?:of )?(?:its |their |his |her )?(?:federal (?:and|&) state )?(?:tax|filings)|no (?:tax )?balance (?:is )?due/i),
+        stAck: cut > 0 || has(/acceptance letters?|acknowledg(?:e)?ments?|Form 9325|accepted by the IRS|IRS e-?file/i), stSubst: has(/substantiated|primary source documents?/i),
+        stFunds: has(/business funds|withdraw(?:al|ing)? (?:of )?(?:the )?funds|(?:negative|adverse) (?:impact|effect)/i), stAccess: has(/full access/i), stOngoing: has(/stable and ongoing|(?:plans?|intention) to (?:close|sell)|going concern/i),
+        stDebts: false, stExt: has(/extension (?:has been |was )?(?:filed|requested)|filed an extension/i), stWage: has(/\bwages?\b[^.]{0,80}\b(?:reported|line \d)/i), stExplain: false, stDisclaim: has(/(?:mortgage|lending|loan) purposes only|not been audited|without (?:verification or )?audit/i)};
+    }
+    var so = Lt.match(/\n\s*(Sincerely(?: yours)?|Very truly yours|Yours (?:truly|sincerely)|Respectfully(?: yours| submitted)?|Best regards|Kind regards|Regards|Thank you)\s*,?\s*\n([\s\S]{0,240})/i);
+    if (so) {
+      o.signoff = so[1].charAt(0).toUpperCase() + so[1].slice(1) + ','; var af = so[2].split('\n').map(function (l) { return l.trim(); }).filter(Boolean).slice(0, 4);
+      for (i = 0; i < af.length; i++) { var pm = af[i].match(/^([A-Z][A-Za-z'.-]+(?:\s+[A-Z][A-Za-z'.-]*){1,3})(?:,?\s+(CPA|EA|C\.P\.A\.|Enrolled Agent))?$/); if (pm && !/^(Department|Form|Acknowledg|Taxpayer|Internal)/.test(pm[1])) { if (!o.prepName) { o.prepName = tc(pm[1]); if (pm[2]) o.cred = /C\.?P\.?A/.test(pm[2]) ? 'CPA' : 'EA (Enrolled Agent)'; } break; } }
+    }
+    /* the tax years on the IRS acknowledgements behind the letter */
+    var ys = [], ym, YR = /income tax return for\s+((?:19|20)\d{2})\b/gi; while ((ym = YR.exec(T))) if (ys.indexOf(ym[1]) < 0) ys.push(ym[1]);
+    if (ys.length) { ys.sort(); o.years = joinNames(ys); (o.st = o.st || {}).stAck = true; }
     return o;
   }
 
@@ -3324,7 +3407,20 @@
       } else if (kind === 'cpafile') {
         var cp2 = drafts.cpa, gc = [], ap2 = /Conditions:|Condition\s*Name/i.test(text) ? parseApproval(text) : null;
         if (ap2 && ap2.conds.length) { cp2.condList = ap2.conds.filter(function (c) { return /CPA|tax\s*preparer|accountant/i.test(c.text || ''); }).map(function (c) { return (c.cat ? c.cat + ' - ' : '') + c.text; }); gc.push(cp2.condList.length + ' CPA condition' + (cp2.condList.length === 1 ? '' : 's')); if (ap2.b1) { cp2.clients = [{name: ap2.b1}].concat(ap2.b2 ? [{name: ap2.b2}] : []); gc.push('clients'); } }
-        else { var po = parseCpaLetter(text); Object.keys(po).forEach(function (k) { if (po[k]) { cp2[k] = po[k]; gc.push({prepName: 'preparer', cred: 'credential', firm: 'firm', firmAddr1: 'address', firmAddr2: '', firmPhone: 'phone', firmFax: 'fax', firmEmail: 'email', firmWeb: 'website', ptin: 'PTIN', license: 'license'}[k] || k); } }); gc = gc.filter(Boolean); }
+        else {
+          /* 57.43: a letter for another client gives only the preparer's details; one for this client (or with no client
+             entered yet) also gives the client, how the business files, the tax years and the statements it makes */
+          var po = parseCpaLetter(text), had = names(cp2.clients), lc = po.clients || [], lastN = function (n) { return String(n).trim().split(/\s+/).pop().toLowerCase(); };
+          var same = !lc.length || !had.length || lc.some(function (n) { return had.some(function (m) { return lastN(m) === lastN(n); }); });
+          var LBL = {prepName: 'preparer', cred: 'credential', firm: 'firm', firm2: 'firm legal name', firmAddr1: 'address', firmPhone: 'phone', firmFax: 'fax', firmEmail: 'email', firmWeb: 'website', ptin: 'PTIN', license: 'license', ent: 'how the business files', selfSince: 'self-employed since', since: 'preparing since', years: 'tax years', substDocs: 'source documents', closing: 'closing sentence', signoff: 'sign-off'};
+          ['clients', 'prepName', 'cred', 'firm', 'firm2', 'firmAddr1', 'firmAddr2', 'firmPhone', 'firmFax', 'firmEmail', 'firmWeb', 'ptin', 'license', 'voice', 'ent', 'selfSince', 'since', 'years', 'substDocs', 'closing', 'signoff', 'st'].forEach(function (k) {
+            var v = po[k]; if (!v || (/^(clients|st|ent|selfSince|since|years|substDocs)$/.test(k) && !same)) return;
+            if (k === 'clients') { if (!had.length && v.length) { cp2.clients = v.map(function (n) { return {name: n}; }); gc.push(v.length > 1 ? 'clients' : 'client'); } }
+            else if (k === 'st') { Object.keys(v).forEach(function (x) { cp2[x] = !!v[x]; }); gc.push('the statements it makes'); }
+            else { cp2[k] = v; if (LBL[k]) gc.push(LBL[k]); }
+          });
+          if (!same) gc.push('the preparer only - this letter is about ' + lc.join(' and ') + ', not ' + had.join(' and '));
+        }
         done(gc, 'letter');
       } else if (kind === 'giftfile') {
         var Gf = parseGift(text), s7 = drafts.gift, g7 = [];
@@ -3511,5 +3607,5 @@
     var lists = {commit: COMMIT_STYLES, addendum: ADD_STYLES, lease: LEASE_STYLES, estimate: EST_STYLES, pl: PL_STYLES, pay: PAY_STYLES, gift: GIFT_TYPES, lox: LOX_STYLES, cpa: CPA_STYLES, schc: [['analysis', 'Cash-flow analysis'], ['summary', 'One-page summary']]};
     return ORDER.map(function (k) { return {type: k, label: B[k].label, sub: B[k].sub, styles: lists[k] || []}; }).concat([{type: 'estimate', label: 'Contractor estimate sample scopes', sub: '', styles: [], presets: Object.keys(EST_PRESETS).map(function (k) { return [k, EST_PRESETS[k][0]]; })}]);
   }
-  window.MTBuild = {open: open, close: close, catalog: catalog, builders: B, drafts: function () { return drafts; }, parseApproval: parseApproval, parseContract: parseContract, file: file, transferTax: transferTax};
+  window.MTBuild = {open: open, close: close, catalog: catalog, builders: B, drafts: function () { return drafts; }, parseApproval: parseApproval, parseContract: parseContract, parseCpaLetter: parseCpaLetter, file: file, transferTax: transferTax};
 })();
