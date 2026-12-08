@@ -34,7 +34,12 @@ await until(() => window.MTSign, 8000);
 // ---- Profit and loss: basis and signature lines
 const setK = async (k, v, ms = 450) => { const e = form().querySelector(`[data-b="pl"][data-k="${k}"]`); if (!e) return false; fire(e, v); await sleep(ms); return true; };
 await offAll(); await backAll();
-await setK('business', 'Sample Rides LLC'); await setK('owner', 'Jane Sample'); await setK('preparer', 'John Sample'); await setK('prepTitle', 'Bookkeeper'); await setK('sigLines', '', 600);
+await setK('business', 'Sample Rides LLC'); await setK('sigLines', '', 600); await setK('owner', '', 700); await setK('preparer', 'John Sample', 700);
+// 57.42: typing an owner adds the owner's line to the page and, at once, to the Signatures list with its ×
+const listN = () => form().querySelectorAll('.esl > div').length;
+const n2 = listN(); form().querySelector('[data-b="pl"][data-k="owner"]').focus(); await setK('owner', 'Jane Sample', 900);
+ok('P&L: a typed owner is listed under Signatures at once', n2 === 2 && listN() === 4 && !!form().querySelector('[data-a="sigOff"][data-i="2"]'), n2 + ' -> ' + listN());
+await setK('prepTitle', 'Bookkeeper');
 const head = () => ((doc() && doc().querySelector('.h')) || {}).textContent || '';
 await setK('basis', ''); ok('P&L: a blank basis prints no basis', !/basis/i.test(head()) && /through/.test(head()), head());
 await setK('basis', 'None'); ok('P&L: "None" prints no basis', !/basis|None/i.test(head()), head());

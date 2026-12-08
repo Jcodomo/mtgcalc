@@ -848,3 +848,8 @@ A new test, tests/ocr-income-battle.mjs, reads the income documents a loan file 
 - **Profit and loss - accounting basis can be left off:** pick **None** (or leave it blank) and the heading shows only the period. A blank basis used to print a stray " · basis". A basis typed as "Cash basis" is no longer printed as "Cash basis basis". The period line also prints only what is filled in.
 - Loads with doc-builder.js?v=57.41 (mt-build-lazy.js?v=57.41 on the 24 pages that load it).
 - Test: tests/doc-builder-lines.browser.js - every builder x every style with signature lines (43 looks, 110 lines): × takes each line off, Put back restores the page exactly, every line off leaves no line on the page, a signature stays on its line when an earlier line is left off, Download PDF; and the P&L basis and Signature lines choices. 180 of 180 checks pass.
+
+## 2026-12-08 - Release 57.42 - the Signatures list keeps up with names typed in
+- **Document Builder:** a name typed in that adds or changes a signature line (an owner, a second borrower, a co-signer) now shows in the Signatures list - with its × - as soon as the page shows it. Before, the list caught up only when the form was next redrawn, so a line just added could not be left off straight away. The list is not redrawn while you are working inside it.
+- Loads with doc-builder.js?v=57.42 (mt-build-lazy.js?v=57.42 on the 24 pages that load it).
+- Test: tests/doc-builder-lines.browser.js checks it (181 of 181 pass); tests/doc-builder-signing.browser.js 255 of 255.
