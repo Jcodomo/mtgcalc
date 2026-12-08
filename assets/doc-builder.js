@@ -150,7 +150,7 @@
     '#mtB .kv{display:grid;grid-template-columns:1fr auto;gap:3px 12px;font-size:12.5px;margin-top:8px;padding:9px 11px;border-radius:9px;background:#081d40;border:1px solid #1c3a66}#mtB .kv b{text-align:right;font-variant-numeric:tabular-nums}',
     '#mtB .drop{border:1.5px dashed #2b5590;border-radius:11px;padding:10px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}#mtB .drop.over{border-color:#5aa2ff;background:#0b2350}',
     '#mtB .list .it{border:1px solid #1c3a66;border-radius:9px;padding:8px 9px;margin-bottom:6px}#mtB .list .it .hd{display:flex;gap:8px;align-items:center}',
-    '#mtB .x{all:unset;cursor:pointer;color:#ff8a7a;font-weight:700;padding:2px 7px;border-radius:6px}#mtB .x:hover{background:#2a1020}',
+    '#mtB .x{all:unset;cursor:pointer;color:#ff8a7a;font-weight:700;padding:2px 7px;border-radius:6px}#mtB .x:hover{background:#2a1020}#mtB .x:focus-visible{outline:2px solid #8ab4ff;outline-offset:1px}#mtB .esl .off>span:first-child{text-decoration:line-through;opacity:.55}',
     '#mtB .sr{margin-top:6px;border:1px solid #1c3a66;border-radius:9px;overflow:hidden}#mtB .sr button{all:unset;box-sizing:border-box;display:block;width:100%;padding:7px 9px;font-size:12.5px;cursor:pointer;border-top:1px solid #142d52}#mtB .sr button:first-child{border-top:0}#mtB .sr button:hover{background:#0c2550}',
     '#mtB .cond{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:start;padding:6px 0;border-top:1px solid #142d52}#mtB .cond textarea{min-height:44px;font-size:12.5px}#mtB .cond select{width:auto;font-size:12px;padding:4px 6px}',
     '@media (max-width:980px){#mtB .mb{grid-template-columns:1fr;grid-template-rows:auto auto auto 1fr;inset:0;border-radius:0}#mtB .mb-nav{display:flex;overflow:auto;border-right:0;border-bottom:1px solid #123058}#mtB .mb-nav button{width:auto;flex:none}#mtB .mb-nav button small{display:none}#mtB .mb-form{border-right:0;max-height:none}#mtB .mb-prev{min-height:70vh}}',
@@ -964,7 +964,8 @@
         '<fieldset><legend>Business</legend><div class="g">' + field(b, 'style', 'Layout', {type: 'select', options: PL_STYLES, wide: 1}) +
         field(b, 'business', 'Business name', {wide: 1}) + field(b, 'owner', 'Owner(s)') + field(b, 'own', 'Ownership (%)', {type: 'pct'}) + field(b, 'bizAddr', 'Business address', {wide: 1, addrLine: 1}) + field(b, 'from', 'Period from', {type: 'date'}) + field(b, 'to', 'Period to', {type: 'date'}) +
         (cmp ? field(b, 'curLabel', 'Column heading - this period', {ph: '2026 YTD'}) + field(b, 'priorLabel', 'Column heading - prior period', {ph: '2025'}) : '') +
-        field(b, 'basis', 'Accounting basis', {list: ['Cash', 'Accrual', 'Modified cash']}) + field(b, 'preparer', 'Prepared by') + field(b, 'prepTitle', 'Title', {list: ['Owner', 'Member', 'President', 'CPA', 'Bookkeeper', 'Tax preparer']}) + field(b, 'prepDate', 'Date prepared', {type: 'date'}) + '</div></fieldset>' + logoBlock(b) +
+        field(b, 'basis', 'Accounting basis', {list: ['Cash', 'Accrual', 'Modified cash', 'None'], ph: 'None - not printed'}) + field(b, 'preparer', 'Prepared by') + field(b, 'prepTitle', 'Title', {list: ['Owner', 'Member', 'President', 'CPA', 'Bookkeeper', 'Tax preparer']}) + field(b, 'prepDate', 'Date prepared', {type: 'date'}) +
+        field(b, 'sigLines', 'Signature lines', {type: 'select', wide: 1, options: [['', 'Preparer, and the owner when someone else prepared it'], ['prep', 'Preparer only'], ['owner', 'Owner only'], ['none', 'None']]}) + '</div></fieldset>' + logoBlock(b) +
         list('income', 'Income', '+ Add income line') + list('cogs', 'Cost of goods sold', '+ Add cost line') + list('expenses', 'Operating expenses', '+ Add expense') + '<div id="mtBpl"></div>' +
         '<div class="row" style="margin-top:8px"><button type="button" class="btn" data-a="plUse">Send to Non-QM profit and loss income</button></div>';
     },
@@ -981,15 +982,19 @@
       var rows = function (a) { return (a || []).filter(function (r) { return r.label || N(r.amt) || N(r.prior); }).map(function (r) { return '<tr><td class="i">' + esc(r.label) + '</td>' + cells(N(r.amt), N(r.prior)) + '</tr>'; }).join(''); };
       var tot = function (l, v, p, cls) { return '<tr class="' + (cls || 't') + '"><td>' + l + '</td>' + cells(v, p) + '</tr>'; };
       var lg = s.logo ? '<img class="lg plg-' + (s.logoPos || 'center') + '" src="' + s.logo + '" alt="" style="height:' + (N(s.logoSize) || 52) + 'px">' : '';
-      var head = '<div class="h">' + lg + '<div class="b">' + esc(s.business || 'Business name') + '</div>' + (s.bizAddr ? '<div class="a">' + esc(s.bizAddr) + '</div>' : '') + '<div class="t">' + (st === 'compare' ? 'Comparative Profit and Loss Statement' : st === 'annualized' ? 'Profit and Loss Statement - Annualized' : 'Profit and Loss Statement') + '</div><div class="a">' + esc(when(s.from)) + ' through ' + esc(when(s.to)) + ' &middot; ' + esc(s.basis) + ' basis</div></div>';
+      /* 57.41: the period and the accounting basis print only when filled in ("None" or a blank basis leaves it off), and
+         each signature line can be left off */
+      var bas = String(s.basis == null ? '' : s.basis).trim(), sl = s.sigLines || ''; if (/^(none|n\/?a|-+|no|not shown|leave off)$/i.test(bas)) bas = '';
+      var sub = [s.from && s.to ? esc(when(s.from)) + ' through ' + esc(when(s.to)) : s.to ? 'Through ' + esc(when(s.to)) : s.from ? 'From ' + esc(when(s.from)) : '', bas ? esc(bas) + (/\bbasis$/i.test(bas) ? '' : ' basis') : ''].filter(Boolean).join(' &middot; ');
+      var head = '<div class="h">' + lg + '<div class="b">' + esc(s.business || 'Business name') + '</div>' + (s.bizAddr ? '<div class="a">' + esc(s.bizAddr) + '</div>' : '') + '<div class="t">' + (st === 'compare' ? 'Comparative Profit and Loss Statement' : st === 'annualized' ? 'Profit and Loss Statement - Annualized' : 'Profit and Loss Statement') + '</div>' + (sub ? '<div class="a">' + sub + '</div>' : '') + '</div>';
       var body = st === 'condensed' ? '<table><tr><td>Total income</td><td class="n">' + usd(c.inc) + '</td></tr><tr><td>Less: cost of goods sold</td><td class="n">' + usd(c.cogs) + '</td></tr>' + tot('Gross profit', c.gp) + '<tr><td>Less: operating expenses</td><td class="n">' + usd(c.exp) + '</td></tr>' + tot('Net profit', c.net, 0, 'g') + '</table>' :
         '<table class="c' + COLS.length + '">' + hdr + '<tr class="s"><td colspan="' + n + '">INCOME</td></tr>' + rows(s.income) + tot('Total income', c.inc, c.pinc) +
         (c.cogs || c.pcogs ? '<tr class="s"><td colspan="' + n + '">COST OF GOODS SOLD</td></tr>' + rows(s.cogs) + tot('Total cost of goods sold', c.cogs, c.pcogs) : '') + tot('Gross profit', c.gp, c.pgp) +
         '<tr class="s"><td colspan="' + n + '">OPERATING EXPENSES</td></tr>' + rows(s.expenses) + tot('Total operating expenses', c.exp, c.pexp) + tot('NET PROFIT', c.net, c.pnet, 'g') + '</table>' +
         (st === 'annualized' ? '<p class="nt">Monthly average is the period\'s amount divided by ' + mo + ' month' + (mo > 1 ? 's' : '') + '; annualized is that average times 12. Net profit at ' + esc(s.own || 100) + '% ownership: ' + usd(c.net / mo * N(s.own || 100) / 100) + ' a month.</p>' : '');
       return page('cal', head + body + '<p class="cert">I certify that this profit and loss statement for ' + esc(s.business || 'the business') + ' is true and complete to the best of my knowledge and was prepared from the business\'s records.</p>' +
-        '<div class="sg"><div><div class="sl"></div>' + esc(s.preparer || s.owner || '') + (s.prepTitle ? ', ' + esc(s.prepTitle) : '') + '</div><div><div class="sl"></div>Date ' + esc(when(s.prepDate, slashDate)) + '</div></div>' +
-        (s.owner && s.owner !== s.preparer ? '<div class="sg"><div><div class="sl"></div>' + esc(s.owner) + ', Owner (' + esc(s.own || 100) + '%)</div><div><div class="sl"></div>Date</div></div>' : ''), CSS_PL);
+        (sl === 'none' || sl === 'owner' ? '' : '<div class="sg"><div><div class="sl"></div>' + esc(s.preparer || s.owner || '') + (s.prepTitle ? ', ' + esc(s.prepTitle) : '') + '</div><div><div class="sl"></div>Date ' + esc(when(s.prepDate, slashDate)) + '</div></div>') +
+        (s.owner && (sl === 'owner' || (!sl && s.owner !== s.preparer)) ? '<div class="sg"><div><div class="sl"></div>' + esc(s.owner) + ', Owner (' + esc(s.own || 100) + '%)</div><div><div class="sl"></div>Date</div></div>' : ''), CSS_PL);
     }
   };
   var CSS_PL = '.h{text-align:center;margin-bottom:.25in;position:relative;min-height:.4in}.h .b{font-size:17pt;font-weight:700}.h .t{font-size:13pt;font-weight:700;margin-top:8px;letter-spacing:.04em}.h .a{font-size:9.5pt;color:#555}table{width:100%;border-collapse:collapse;font-size:10.5pt}table.c3,table.c4{font-size:9.5pt}td{padding:3px 6px}td.i{padding-left:22px}.n{text-align:right;white-space:nowrap}.p{color:#666;font-size:9pt}tr.s td{font-weight:700;padding-top:12px;border-bottom:1px solid #999}tr.t td{font-weight:700;border-top:1px solid #000}tr.g td{font-weight:700;font-size:12pt;border-top:2px solid #000;border-bottom:3px double #000}tr.hh td{font-size:8.5pt;color:#555;font-weight:600;border-bottom:1px solid #999}.cert{margin-top:.35in;font-size:9.5pt;line-height:1.4}.nt{font-size:9pt;color:#444;margin-top:10px}.sg{display:grid;grid-template-columns:2fr 1fr;gap:.4in;margin-top:.3in;font-size:9.5pt}.sg .sl{border-bottom:1px solid #000;height:26px;margin-bottom:3px}' +
@@ -2577,7 +2582,7 @@
     var L = s && s.esigs; if (!L || !L.length || !window.MTSign || typeof html !== 'string') return html;
     var i = -1, any = false, anyB = false, base = N(s.esigSize) || 44, when = signDate(s), code = null;
     var codeOf = function () { return code || (code = sha256(docText(html))); };
-    html = html.replace(SIGSPOT, function (m0, tag, cls, rest) { i++; var e = L[i], g = e && e.id && MTSign.get(e.id); if (!g) return m0; any = true;
+    html = html.replace(SIGSPOT, function (m0, tag, cls, rest) { var gi = / data-sgi="(\d+)"/.exec(rest); i = gi ? +gi[1] : i + 1; var e = L[i], g = e && e.id && MTSign.get(e.id); if (!g) return m0; any = true;
       var h = N(e.size) || base, op = N(e.op) ? 'opacity:' + Math.min(1, N(e.op) / 100) + ';' : '', mv = e.dx || e.dy ? 'transform:translate(' + (+e.dx || 0) + 'px,' + (+e.dy || 0) + 'px);' : '';
       if (e.style === 'frame' || e.style === 'block') { var gap = 'margin-top:' + Math.round(h * 0.85 + (e.style === 'block' ? 34 : 6)) + 'px;'; rest = /style="/.test(rest) ? rest.replace('style="', 'style="' + gap) : rest + ' style="' + gap + '"'; }
       var out = '<' + tag + ' class="' + cls + ' esg"' + rest + '>', dt = e.date ? when || esc(e.date) : '';
@@ -2591,7 +2596,55 @@
       return out; });
     return any ? html.replace('</style>', SIGCSS + (anyB ? SBCSS : '') + '</style>') : html;
   }
-  ORDER.forEach(function (k) { var raw = B[k].doc; if (!raw || raw.__sig) return; B[k].rawDoc = raw; B[k].doc = function (st) { return applySigs(raw.apply(this, arguments), st, k); }; B[k].doc.__sig = true; });
+  /* ---------------------------------------------------- 57.41: any signature line can be left off
+     Signatures lists every line of the document; its x takes that line off the page (the preview, Print and the PDF).
+     A line goes with what belongs to it: its row (the name under it and the row's own Date line), a table cell's
+     contents, or - for a line standing alone in a letter - the line, the words right after it and a "... Signature"
+     caption under it. A line that shares its row with another signature line leaves its space, so the other one stays
+     where it was. Lines keep their numbers, so a signature put on line 3 stays on line 3. */
+  var SIGROW = '.sig,.r,.r2,.sb,.sgl,.sx,.sg,.sgr,.cpsl,.sigs,.sg3,td', INLINE = /^(SPAN|B|I|U|EM|STRONG|SMALL|BR|SUP|SUB)$/;
+  function sigCut(html, off) {
+    if (!off || !off.length || typeof html !== 'string' || typeof DOMParser !== 'function') return html;
+    var want = {}, i = -1, hit = false; off.forEach(function (n) { want[n] = 1; });
+    var marked = html.replace(SIGSPOT, function (m0, tag, cls, rest) { i++; if (want[i]) hit = true; return '<' + tag + ' class="' + cls + '" data-sgi="' + i + '"' + (want[i] ? ' data-sgoff="1"' : '') + rest + '>'; });
+    if (!hit) return html;
+    var d = new DOMParser().parseFromString(marked, 'text/html');
+    [].forEach.call(d.querySelectorAll('[data-sgoff]'), function (e) { if (d.documentElement.contains(e)) cutSpot(e); });
+    return (/^\s*<!doctype[^>]*>/i.exec(html) || [''])[0] + d.documentElement.outerHTML;
+  }
+  function sgText(n) { return (n.textContent || '').replace(/\s+/g, ' ').trim(); }
+  function cellOf(u, n) { while (n.parentElement && n.parentElement !== u) n = n.parentElement; return n; }
+  function cutSpot(e) {
+    var u = e.closest(SIGROW), body = e.ownerDocument.body;
+    if (!u || u === body || sgText(u).length > 300) return cutRun(e);
+    var others = [].filter.call(u.querySelectorAll('[data-sgi]'), function (o) { return o !== e && !o.hasAttribute('data-sgoff'); });
+    if (u.tagName === 'TD') {
+      if (others.length) return cutRun(e);
+      u.innerHTML = ''; var tr = u.parentElement;
+      if (tr && !sgText(tr) && !tr.querySelector('img,[data-sgi]')) { var tb = tr.closest('table'); tr.parentNode.removeChild(tr); if (tb && !tb.querySelector('tr')) tb.parentNode.removeChild(tb); }
+      return;
+    }
+    /* another signature line in the same row: leave this one's space; only Date lines: the whole row goes */
+    var real = others.filter(function (o) { var c = cellOf(u, o), t = sgText(c); return !(c !== o && /^Dated?\b/i.test(t) && t.length < 40); });
+    if (real.length) { var c = cellOf(u, e); if (c === e) return cutRun(e); c.style.visibility = 'hidden'; return; }
+    var p = u.parentElement; u.parentNode.removeChild(u);
+    while (p && p !== body && !sgText(p) && !p.querySelector('img,[data-sgi]')) { var q = p.parentElement; p.parentNode.removeChild(p); p = q; }
+  }
+  function cutRun(e) {
+    var n = e.nextSibling; e.parentNode.removeChild(e);
+    while (n && (n.nodeType === 3 || (n.nodeType === 1 && INLINE.test(n.tagName) && !n.hasAttribute('data-sgi') && !n.querySelector('[data-sgi]')))) { var nx = n.nextSibling; n.parentNode.removeChild(n); n = nx; }
+    while (n && n.nodeType !== 1) n = n.nextSibling;
+    if (n && /signature/i.test(sgText(n)) && sgText(n).length < 80 && !n.querySelector('[data-sgi]') && !n.hasAttribute('data-sgi')) n.parentNode.removeChild(n);
+  }
+  /* the lines a draft leaves off the page: the ones taken off, and the ones that went with them */
+  function sigGone(b) {
+    var s = drafts[b], off = s.sigOff || [], all = sigSpots(B[b].rawDoc(s)).length, gone = {};
+    if (!off.length) return gone;
+    var h = sigCut(B[b].rawDoc(s), off), left = {}, m, re = / data-sgi="(\d+)"/g; while ((m = re.exec(h))) left[m[1]] = 1;
+    for (var k = 0; k < all; k++) if (off.indexOf(k) >= 0) gone[k] = 'off'; else if (!left[k]) gone[k] = 'with';
+    return gone;
+  }
+  ORDER.forEach(function (k) { var raw = B[k].doc; if (!raw || raw.__sig) return; B[k].rawDoc = raw; B[k].doc = function (st) { return applySigs(sigCut(raw.apply(this, arguments), st && st.sigOff), st, k); }; B[k].doc.__sig = true; });
   /* a placed signature can be dragged on the preview; the move is kept with the draft and used in Print and the PDF */
   function sigDrag(fr) {
     var d = fr.contentDocument; if (!d || !d.body) return;
@@ -2616,12 +2669,15 @@
   function today() { var d = new Date(); return (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear(); }
   function sigForm(b) {
     var s = drafts[b], spots = [], L = s.esigs || []; try { spots = sigSpots(B[b].rawDoc ? B[b].rawDoc(s) : ''); } catch (e) {}
-    var saved = window.MTSign ? MTSign.list() : [];
+    var saved = window.MTSign ? MTSign.list() : [], gone = {}; try { gone = sigGone(b); } catch (e) {}
     var rows = !spots.length ? '<div class="note">This layout has no signature lines.</div>' :
       '<div class="esl" style="display:grid;gap:6px">' + spots.map(function (lab, i) { var e = L[i] || {};
-        return '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,190px) auto;gap:8px;align-items:center"><span style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(lab) + '">' + (i + 1) + '. ' + esc(lab) + '</span>' +
+        if (gone[i]) return '<div class="off" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center"><span style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(lab) + '">' + (i + 1) + '. ' + esc(lab) + '</span>' +
+          (gone[i] === 'off' ? '<button type="button" class="x" data-a="sigOn" data-i="' + i + '" aria-label="Put line ' + (i + 1) + ', ' + esc(lab) + ', back on the document">Put back</button>' : '<span class="note" style="margin:0">Left off with its row</span>') + '</div>';
+        return '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,190px) auto auto;gap:8px;align-items:center"><span style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(lab) + '">' + (i + 1) + '. ' + esc(lab) + '</span>' +
           '<select data-a="esig" data-i="' + i + '" aria-label="Signature on line ' + (i + 1) + ', ' + esc(lab) + '"><option value="">Unsigned</option>' + opts(saved, e.id) + '</select>' +
-          '<label class="ck" title="Print today\'s date on this line"><input type="checkbox" data-a="esigDate" data-i="' + i + '"' + (e.date ? ' checked' : '') + '><span>Date</span></label></div>' +
+          '<label class="ck" title="Print today\'s date on this line"><input type="checkbox" data-a="esigDate" data-i="' + i + '"' + (e.date ? ' checked' : '') + '><span>Date</span></label>' +
+          '<button type="button" class="x" data-a="sigOff" data-i="' + i + '" title="Leave this line off the document" aria-label="Leave line ' + (i + 1) + ', ' + esc(lab) + ', off the document">×</button></div>' +
           (e.id ? '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-2px 0 4px 18px;font-size:12px">' + sel(i, 'style', 'Look', [['', 'Signature only'], ['block', 'Signing block (Signed by, name, code)'], ['frame', 'E-signature frame']], e.style) + sel(i, 'size', 'Size', [['', 'Size: as set below'], ['30', 'Small'], ['44', 'Normal'], ['56', 'Large'], ['70', 'Extra large']], e.size) +
             sel(i, 'op', 'Opacity', [['', 'Opacity 100%'], ['85', '85%'], ['70', '70%'], ['55', '55%']], e.op) +
             (e.style === 'block' ? txt(i, 'label', 'Label', e.label == null ? 'Signed by' : e.label, '(no label)') + txt(i, 'name', 'Printed name', e.name == null ? (((window.MTSign && MTSign.get(e.id)) || {}).label || '').replace(/\s*\((black|blue|navy|initials)\)\s*$/i, '') : e.name, '(no name)') + txt(i, 'footer', 'Footer', e.footer == null ? '' : e.footer, 'Signing code (default) - or type your own, or a space for none') +
@@ -2630,7 +2686,7 @@
       field(b, 'esigDay', 'Signing date (every dated line)', {type: 'date', ph: 'The date the first line was dated'}) + field(b, 'esigFmt', 'Date shown as', {type: 'select', options: [['', '11/27/2026'], ['short', '11/27/2026 without leading zeros'], ['stamp', '11/27/2026 | 8:33 AM PST']]}) +
       (s.esigFmt === 'stamp' ? field(b, 'esigTime', 'Signing time', {ph: '8:33 AM'}) + field(b, 'esigTz', 'Time zone', {type: 'select', options: [['', 'This computer (' + localTz() + ')']].concat(TZS.map(function (z) { return [z, z]; }))}) : '') + '</div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn" data-a="esigMake">Signature maker…</button><button type="button" class="btn" data-a="esigUpload" title="Turn a PNG, SVG or photo into a signature with no background">Add a PNG / SVG signature…</button>' + (L.some(function (x) { return x && x.id; }) ? '<button type="button" class="btn" data-a="esigClear">Remove all signatures</button>' : '') + '</div>' +
-      '<div class="note">Make a signature or initials once - typed in a handwriting style, drawn, or from a PNG, SVG or photo - and pick it for any line. ' + (saved.length ? saved.length + ' saved in this browser.' : 'None saved yet.') + ' Lines are numbered as they appear on the page.</div></fieldset>';
+      '<div class="note">Make a signature or initials once - typed in a handwriting style, drawn, or from a PNG, SVG or photo - and pick it for any line. ' + (saved.length ? saved.length + ' saved in this browser.' : 'None saved yet.') + ' Lines are numbered as they appear on the page; × leaves a line off the document.</div></fieldset>';
   }
   function opts(saved, id) {
     var grp = function (t, l) { return l.length ? '<optgroup label="' + t + '">' + l.map(function (g) { return '<option value="' + esc(g.id) + '"' + (id === g.id ? ' selected' : '') + '>' + esc(g.label) + '</option>'; }).join('') + '</optgroup>' : ''; };
@@ -2649,7 +2705,7 @@
     var s = drafts[cur], who = ''; try { var n = s.borrowers || s.buyers || s.clients || []; who = (typeof n[0] === 'object' ? n[0] && n[0].name : n[0]) || s.signer || s.lo || ''; } catch (e) {}
     needSign().then(function (ok) { if (!ok) { say('The signature maker could not load - check the connection and try again.'); return; } MTSign.open({name: who}); });
   }
-  var RERENDER = {esigFmt: 1, fFont: 0, fWeight: 0, fItal: 0, listSet: 1, listFmt: 1, listGroup: 1, listDone: 1, showPay: 1, drawCustom: 1, style: 1, leaseType: 1, program: 1, concOnTop: 1, ttOn: 1, renoOn: 0, payType: 1, state: 1, locality: 1, ytdMode: 1, logoSize: 0, type: 1, oSource: 0, oPrice: 1};
+  var RERENDER = {esigFmt: 1, sigLines: 1, fFont: 0, fWeight: 0, fItal: 0, listSet: 1, listFmt: 1, listGroup: 1, listDone: 1, showPay: 1, drawCustom: 1, style: 1, leaseType: 1, program: 1, concOnTop: 1, ttOn: 1, renoOn: 0, payType: 1, state: 1, locality: 1, ytdMode: 1, logoSize: 0, type: 1, oSource: 0, oPrice: 1};
   function mount() {
     if ($('mtB')) return;
     if (!$('mtBcss')) { var st = document.createElement('style'); st.id = 'mtBcss'; st.textContent = CSS; document.head.appendChild(st); }
@@ -2965,6 +3021,8 @@
       if (a === 'esigMake') return esigMake();
       if (a === 'esigUpload') return needSign().then(function (ok) { if (ok) MTSign.open({tab: 'upload'}); else say('The signature maker could not load - check the connection and try again.'); });
       if (a === 'esigHome') return esigSet(t);
+      if (a === 'sigOff' || a === 'sigOn') { var so = drafts[cur], si = +t.getAttribute('data-i'), sl0 = (so.sigOff || []).filter(function (x) { return x !== si; }); if (a === 'sigOff') sl0.push(si); so.sigOff = sl0.sort(function (x, y) { return x - y; }); if (!so.sigOff.length) delete so.sigOff; persist(); scheduleVersion(cur); renderForm(); refresh(true);
+        var nb = document.querySelector('#mtB .mb-form [data-a="' + (a === 'sigOff' ? 'sigOn' : 'sigOff') + '"][data-i="' + si + '"]'); if (nb) nb.focus(); say(a === 'sigOff' ? 'Line ' + (si + 1) + ' left off the document.' : 'Line ' + (si + 1) + ' is back on the document.'); return; }
       if (a === 'esigClear') { if (!confirm('Remove every signature from this document? The saved signatures are kept.')) return; drafts[cur].esigs = []; persist(); scheduleVersion(cur); renderForm(); refresh(true); return; }
       if (a === 'pdetails') { var pb = drafts[t.getAttribute('data-b')], pp = t.getAttribute('data-p') || '', pl = String(pb[pp + 'addrFree'] || '').trim() || [pb[pp + 'address'], pb[pp + 'city'], [stateAbbr(pb[pp + 'state'] || ''), pb[pp + 'zip']].filter(Boolean).join(' ')].filter(Boolean).join(', '); if (!String(pl).trim()) { say('Enter the property address first.'); return; } if (window.MTAddr && MTAddr.lookup) MTAddr.lookup(pl); else say('The address tools are not loaded on this page.'); return; }
       if (a === 'loxUse' || a === 'loxFromCommit' || a === 'loxUseGen' || a === 'cpaUse' || a === 'cpaBiz') {

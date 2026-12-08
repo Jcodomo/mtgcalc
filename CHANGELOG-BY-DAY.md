@@ -4,6 +4,17 @@ Every change, by the day it was released (newest first), then by section of the 
 the full release notes are in [CHANGELOG.md](CHANGELOG.md). The same list is on the site: https://jcodomo.github.io/mtgcalc/changelog.html
 This file is built from CHANGELOG.md with `npm run changelog`.
 
+## 2026-12-08 - Release 57.41
+
+### Document Builder
+- (57.41) **Profit and loss - accounting basis can be left off:** pick **None** (or leave it blank) and the heading shows only the period. A blank basis used to print a stray " · basis". A basis typed as "Cash basis" is no longer printed as "Cash basis basis". The period line also prints only what is filled in.
+- (57.41) Loads with doc-builder.js?v=57.41 (mt-build-lazy.js?v=57.41 on the 24 pages that load it).
+- (57.41) Test: tests/doc-builder-lines.browser.js - every builder x every style with signature lines (43 looks, 110 lines): × takes each line off, Put back restores the page exactly, every line off leaves no line on the page, a signature stays on its line when an earlier line is left off, Download PDF; and the P&L basis and Signature lines choices. 180 of 180 checks pass.
+
+### Signatures & Ghost
+- (57.41) **Any signature line can be left off (every document):** each line under Signatures has an × that takes it off the page - the preview, Print and the PDF. The line goes with what belongs to it: its row (the name under it and the row's own Date line), a table cell's contents, or, for a line standing alone in a letter, the line and a "... Signature" caption under it. A line that shares its row with another signature line leaves its space, so the other one stays where it was. A line left off shows crossed out with **Put back**; a Date line that went with its row says so. Lines keep their numbers, so a signature put on line 3 stays on line 3.
+- (57.41) **Profit and loss - Signature lines:** a new choice next to Prepared by: the preparer, and the owner when someone else prepared it (as before); preparer only; owner only; or none. An owner name brought in from the loan file no longer has to appear on the statement.
+
 ## 2026-12-04 - Release 57.40
 
 ### Income Calculator
