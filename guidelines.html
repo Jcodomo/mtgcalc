@@ -75,6 +75,9 @@ main{max-width:1280px;margin:0 auto;padding:18px clamp(14px,3vw,32px) 60px}
 .res .sn{font-size:13.5px;color:var(--text);margin:4px 0 8px}
 .badge{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1px solid currentColor}
 .updbox{border:1px solid var(--line,#8884);border-radius:10px;padding:10px 14px}.updbox.due{border-color:#d97706;background:rgba(217,119,6,.08)}.updl{margin:6px 0 0;padding-left:18px;font-size:13px}.updl li{margin:3px 0}.updres{margin-top:10px;font-size:13.5px;line-height:1.5;white-space:pre-wrap}#stats .due{color:#d97706}
+.chg{font:700 11px var(--font);color:var(--accent);margin-left:8px;white-space:nowrap}
+.chgl{list-style:none;margin:0;padding:0;display:grid;gap:4px}.chgi{display:grid;grid-template-columns:92px 104px 1fr;align-items:baseline;gap:8px;width:100%;text-align:left;font:inherit;font-size:13px;color:inherit;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer}.chgi:hover{border-color:var(--accent,#4a7bd0)}.chgi .badge{justify-self:start}.chgd{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}.chgt{min-width:0}
+@media(max-width:560px){.chgi{grid-template-columns:auto 1fr}.chgt{grid-column:1/-1}}
 .b-Fannie{color:var(--c-fannie)}.b-Freddie{color:var(--c-freddie)}.b-FHA{color:var(--c-fha)}.b-VA{color:var(--c-va)}.b-Other{color:var(--c-other)}
 .sec{font:600 12px ui-monospace,Consolas,monospace;color:var(--muted);margin-left:6px}
 .act{display:flex;gap:8px;flex-wrap:wrap}
@@ -197,6 +200,7 @@ kbd{font:600 11px ui-monospace,Consolas,monospace;border:1px solid var(--line-2)
 <script src="assets/guidelines/changes.js?v=2026-11-22"></script>
 <script src="assets/guidelines/fha.js?v=2026-11-22"></script>
 <script src="assets/guidelines/curated.js?v=2026-11-22"></script>
+<script src="assets/guidelines/updates.js?v=2026-12-08"></script>
 <script>
 "use strict";
 /* ============ helpers ============ */
@@ -380,6 +384,10 @@ function esre(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
 
 /* ============ index ============ */
 const D=GLD; const N=D.length; const post=new Map(); const dlen=new Float32Array(N); let avg=1; let vocab=[]; let ready=false; let stems=new Map();
+/* recent agency changes (assets/guidelines/updates.js): announced date (ud) and when they take effect (ue) */
+const UPD=D.map((d,i)=>i).filter(i=>D[i].ud).sort((a,b)=>D[b].ud.localeCompare(D[a].ud)||a-b);
+const udDate=iso=>{ const [y,m,d]=String(iso).split('-').map(Number); return y?['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1]+' '+d+', '+y:''; };
+const udTag=d=>d.ud?`<span class="chg" title="Takes effect: ${esc(d.ue||'')}">Change &middot; ${udDate(d.ud)}</span>`:'';
 /* word forms: verify / verified / verifies / verification share a stem, so a search for one finds the others */
 function stem(w){ if(w.length<5||/\d/.test(w)) return w; const s=w.replace(/(ational|tional|izations|ization|ations|ation|ements|ement|ments|ment|ingly|ings|ing|edly|ed|ies|ied|nesses|ness|ities|ity|ives|ive|ers|er|ors|or|ly|es|s)$/,''); return s.length>=4?s:w; }
 function build(){
@@ -523,7 +531,7 @@ let SEM=null, SEM_W=0.5, SEM_ONLY=0.6;
 /* MiniLM: passages read once by build_minilm.mjs (data/minilm.js); the page reads the question with the same model.
    QV holds the questions already read (text -> 384 numbers). MINI_W: weight for questions; MINI_W2: for keyword searches. */
 let MINI=null, MINI_W=2, MINI_W2=0, MINI_ONLY=0.5, MINI_FL=0.15, MINI_TW=0.3; const QV=new Map();
-function miniSig(){ let h=5381; for(const d of D){ const s=d.t||''; for(let i=0;i<s.length;i++) h=((h*33)^s.charCodeAt(i))>>>0; } return h; }
+function miniSig(n){ let h=5381; for(let j=0;j<(n==null?N:n);j++){ const s=D[j].t||''; for(let i=0;i<s.length;i++) h=((h*33)^s.charCodeAt(i))>>>0; } return h; }
 function miniText(q){ const r=run(q,new Set(['Fannie','Freddie','FHA','VA','Other']),{sem:false}); let s=String(q);
   if(r.did) for(const [a,b] of r.did) if(!/[0-9]/.test(a)) s=s.replace(new RegExp('(^|[^a-z0-9])'+esre(a)+'(?![a-z0-9])','gi'),(m,p)=>p+b);
   /* shorthand the guides spell out (crypto: virtual currency; dti: debt-to-income) is spelled out for the model too */
@@ -536,8 +544,9 @@ let ENG=null; function realWord(w){ if(!ENG){ const s=window.GL&&window.GL.mini&
   return w.split(/[-']/).filter(Boolean).every(one); }
 function qkey(s){ return String(s).trim().toLowerCase().replace(/\s+/g,' '); }
 function miniLoad(){ if(MINI) return MINI; const s=window.GL&&window.GL.mini; if(!s) return null;
-  if(s.n!=null&&(s.n!==N||s.sig!==miniSig())){ console.warn('data/minilm.js is for another copy of the guides: run node build_minilm.mjs'); return null; }
-  MINI={dim:s.dim, model:s.model, P:new Int8Array(b64u8(s.P).buffer), T:s.T?new Int8Array(b64u8(s.T).buffer):null, doc:new Int32Array(b64u8(s.doc).buffer), at:new Int32Array(b64u8(s.at).buffer)}; return MINI; }
+  /* the recent agency changes (assets/guidelines/updates.js, each with a date: ud) come after the entries it was built for */
+  if(s.n!=null&&(s.n>N||s.sig!==miniSig(s.n)||D.slice(s.n).some(d=>!d.ud))){ console.warn('data/minilm.js is for another copy of the guides: run node build_minilm.mjs'); return null; }
+  MINI={n:s.n==null?N:s.n, dim:s.dim, model:s.model, P:new Int8Array(b64u8(s.P).buffer), T:s.T?new Int8Array(b64u8(s.T).buffer):null, doc:new Int32Array(b64u8(s.doc).buffer), at:new Int32Array(b64u8(s.at).buffer)}; return MINI; }
 function miniRank(qv){ const S=MINI, K=S.dim, n=S.doc.length, P=S.P; let nq=0; for(let k=0;k<K;k++) nq+=qv[k]*qv[k]; nq=Math.sqrt(nq)*127||1;
   const best=new Float32Array(N).fill(-1), at=new Int32Array(N).fill(-1);
   const b2=new Float32Array(N).fill(-1);
@@ -545,7 +554,7 @@ function miniRank(qv){ const S=MINI, K=S.dim, n=S.doc.length, P=S.P; let nq=0; f
   /* a long section has many passages and so many chances: it is scored by its two closest passages, a short one by its one */
   for(let d=0;d<N;d++) if(b2[d]>-1) best[d]=(best[d]+b2[d])/2;
   /* and its title, read on its own, counts for 30% */
-  if(S.T&&S.T.length>=N*K) for(let d=0;d<N;d++){ if(best[d]<=-1) continue; let s=0; const o=d*K; for(let k=0;k<K;k++) s+=qv[k]*S.T[o+k]; best[d]=(1-MINI_TW)*best[d]+MINI_TW*s/nq; }
+  if(S.T&&S.T.length>=S.n*K) for(let d=0;d<S.n;d++){ if(best[d]<=-1) continue; let s=0; const o=d*K; for(let k=0;k<K;k++) s+=qv[k]*S.T[o+k]; best[d]=(1-MINI_TW)*best[d]+MINI_TW*s/nq; }
   return {best,at,mini:true}; }
 function b64u8(b){ if(typeof atob==='function'){ const s=atob(b), u=new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return u; } return new Uint8Array(Buffer.from(b,'base64')); }
 function semLoad(){ if(SEM) return SEM; const s=window.GL&&window.GL.sem; if(!s) return null;
@@ -582,8 +591,9 @@ let cfg=Object.assign({model:'claude-haiku-5-5',auto:'click',web:'0',max:700},LS
 function linkLabel(d){return d.a==='Fannie'?'View in Selling Guide':d.a==='Freddie'?'View in Freddie Guide':d.a==='FHA'?'View in HUD 4000.1 (PDF)':d.a==='VA'?'View on VA site':'View official source'}
 function cite(d){return AGCOL[d.a]+' '+(d.s?d.s+' - ':'')+d.t+' - '+d.u}
 
-function stats(){ const c={}; D.forEach(d=>c[d.a]=(c[d.a]||0)+1); const parts=Object.entries(c).map(([k,v])=>`${AGCOL[k]||k}: ${v.toLocaleString()} ${k==='FHA'?'pages':'sections'}`);
+function stats(){ const c={}; D.forEach(d=>{ if(!d.ud) c[d.a]=(c[d.a]||0)+1; }); const parts=Object.entries(c).map(([k,v])=>`${AGCOL[k]||k}: ${v.toLocaleString()} ${k==='FHA'?'pages':'sections'}`);
   const built=Object.values(META).map(m=>m.built).filter(Boolean).sort().pop();
+  if(UPD.length) parts.push(UPD.length+' recent changes');
   $('#stats').innerHTML=(typeof updDue==='function'&&updDue()?'<b class="due">Guides over 6 months old &mdash; run refresh.bat or check for changes on the start screen.</b> ':'')+'Indexed locally &mdash; '+(parts.join(' &middot; ')||'nothing loaded')+(built?' &middot; built '+built:'')+(FE?' &middot; meaning search: MiniLM model ('+MINI.doc.length.toLocaleString()+' passages)':MSTATE==='loading'?' &middot; meaning search on, loading the MiniLM model…':SEM?' &middot; meaning search on ('+SEM.doc.length.toLocaleString()+' passages)':'')+' &middot; tokens used: '+(tokUsed.in+tokUsed.out).toLocaleString();
   let w=''; if(!c.Fannie) w+='Fannie Mae data not found. Run <b>refresh.bat</b> (or <code>python crawl_fannie.py</code> then <code>python build_index.py</code>) to download the Selling Guide copy. ';
   if(!c.FHA) w+='FHA data not found. Run <b>refresh.bat</b> to download HUD 4000.1. ';
@@ -612,12 +622,12 @@ function render(q){ lastQ=q; const t0=performance.now(); const r=run(q,agSel); l
   const rel=r.res.filter(x=>x[1]>=r.res[0][1]*.25).length;
   h+=`<div class="meta" style="margin-bottom:8px">${rel.toLocaleString()} relevant result${rel===1?'':'s'} (of ${r.res.length.toLocaleString()} partial matches) &middot; ${ms} ms${r.res.length>30?' &middot; top 30 shown':''}</div>`;
   if(!top.length){ h+='<div class="empty">No local match. '+(mode==='local'?'Switch to <b>+ Web</b> (free) or <b>+ AI</b> (tokens) above.':'Try the web or AI panel above.')+'</div>'; }
-  top.forEach(([i,s])=>{ const d=D[i]; h+=`<div class="res" data-i="${i}"><span class="badge b-${d.a}">${AGCOL[d.a]}</span><span class="sec">${esc(d.s||'')}</span><h4>${hl(d.t,tl)}</h4><div class="sn">${hl(snippet(d,tl),tl)}</div><div class="act"><button class="btn" data-open="${i}">Read here</button><a class="btn pri" href="${esc(d.u)}" target="_blank" rel="noopener">${linkLabel(d)} &#8599;</a><button class="btn" data-cite="${i}">Copy cite</button></div></div>`; });
+  top.forEach(([i,s])=>{ const d=D[i]; h+=`<div class="res" data-i="${i}"><span class="badge b-${d.a}">${AGCOL[d.a]}</span><span class="sec">${esc(d.s||'')}</span>${udTag(d)}<h4>${hl(d.t,tl)}</h4><div class="sn">${hl(snippet(d,tl),tl)}</div><div class="act"><button class="btn" data-open="${i}">Read here</button><a class="btn pri" href="${esc(d.u)}" target="_blank" rel="noopener">${linkLabel(d)} &#8599;</a><button class="btn" data-cite="${i}">Copy cite</button></div></div>`; });
   box.innerHTML=h; renderPanels();
   if(mode==='ai'&&cfg.auto==='auto'&&cfg.key&&(!top.length||top[0][1]<3)) askAI(q); }
 
 function openDoc(i,tl){ const d=D[i]; cur=i; tl=tl||curTerms();
-  $('#reader').innerHTML=`<div class="hd"><span class="badge b-${d.a}">${AGCOL[d.a]}</span><span class="sec">${esc(d.s||'')}</span><h2>${esc(d.t)}</h2><div class="act"><a class="btn pri" href="${esc(d.u)}" target="_blank" rel="noopener">${linkLabel(d)} &#8599;</a><button class="btn" id="rCopy">Copy text</button><button class="btn" id="rCite">Copy cite</button><button class="btn" id="rPrev">&larr; Prev</button><button class="btn" id="rNext">Next &rarr;</button></div></div><div id="rbody">${hl(d.x||'(No offline text for this entry. Use the official link above.)',tl)}</div>`;
+  $('#reader').innerHTML=`<div class="hd"><span class="badge b-${d.a}">${AGCOL[d.a]}</span><span class="sec">${esc(d.s||'')}</span>${udTag(d)}<h2>${esc(d.t)}</h2>${d.ud?`<div class="meta">Announced ${udDate(d.ud)} &middot; takes effect: ${esc(d.ue||'see the source')}</div>`:''}<div class="act"><a class="btn pri" href="${esc(d.u)}" target="_blank" rel="noopener">${linkLabel(d)} &#8599;</a><button class="btn" id="rCopy">Copy text</button><button class="btn" id="rCite">Copy cite</button><button class="btn" id="rPrev">&larr; Prev</button><button class="btn" id="rNext">Next &rarr;</button></div></div><div id="rbody">${hl(d.x||'(No offline text for this entry. Use the official link above.)',tl)}</div>`;
   $('#rCopy').onclick=()=>copy(d.x||''); $('#rCite').onclick=()=>copy(cite(d));
   const step=dir=>{ let j=i+dir; while(j>=0&&j<N&&D[j].a!==d.a) j+=dir; if(j>=0&&j<N) openDoc(j,tl); }; $('#rPrev').onclick=()=>step(-1); $('#rNext').onclick=()=>step(1);
   const m=$('#rbody mark'); if(m) m.scrollIntoView({block:'center'}); $$('.res').forEach(e=>e.classList.toggle('sel',+e.dataset.i===i)); }
@@ -713,7 +723,7 @@ let keyIx=null; const byKey=k=>{ if(!keyIx){ keyIx=new Map(); D.forEach((d,i)=>k
 let saved=LS.get('gl-saved',[]), seen=LS.get('gl-seen',[]), view=LS.get('gl-view','list');
 const isSaved=i=>saved.includes(docKey(D[i]));
 function toggleSave(i){ const k=docKey(D[i]); saved=isSaved(i)?saved.filter(x=>x!==k):[k].concat(saved).slice(0,200); LS.set('gl-saved',saved); }
-function cardHTML(i,tl,extra){ const d=D[i]; return `<div class="res" data-i="${i}" tabindex="0"><span class="badge b-${d.a}">${AGCOL[d.a]}</span><span class="sec">${esc(d.s||'')}</span>${isSaved(i)?' <span class="star on" title="Saved">&#9733;</span>':''}<h4>${hl(d.t,tl)}</h4>${extra||`<div class="sn">${hl(snippet(d,tl),tl)}</div>`}<div class="act"><button class="btn" data-open="${i}">Read here</button><a class="btn pri" href="${esc(d.u)}" target="_blank" rel="noopener">${linkLabel(d)} &#8599;</a><button class="btn" data-cite="${i}">Copy citation</button></div></div>`; }
+function cardHTML(i,tl,extra){ const d=D[i]; return `<div class="res" data-i="${i}" tabindex="0"><span class="badge b-${d.a}">${AGCOL[d.a]}</span><span class="sec">${esc(d.s||'')}</span>${udTag(d)}${isSaved(i)?' <span class="star on" title="Saved">&#9733;</span>':''}<h4>${hl(d.t,tl)}</h4>${extra||`<div class="sn">${hl(snippet(d,tl),tl)}</div>`}<div class="act"><button class="btn" data-open="${i}">Read here</button><a class="btn pri" href="${esc(d.u)}" target="_blank" rel="noopener">${linkLabel(d)} &#8599;</a><button class="btn" data-cite="${i}">Copy citation</button></div></div>`; }
 function listHTML(title,ids,note){ return `<div class="lbl" style="margin-bottom:8px">${esc(title)}</div>`+(ids.length?ids.map(i=>cardHTML(i,[])).join(''):`<div class="empty">${note}</div>`); }
 function showSaved(){ const ids=saved.map(byKey).filter(i=>i!=null); $('#results').innerHTML=listHTML('Saved sections ('+ids.length+')',ids,'Nothing saved yet. Open a section and press &#9734; Save.'); }
 function homeHTML(){ const ids=seen.map(byKey).filter(i=>i!=null).slice(0,6);
@@ -721,7 +731,14 @@ function homeHTML(){ const ids=seen.map(byKey).filter(i=>i!=null).slice(0,6);
   return '<div class="empty">Type to search, or pick a topic above. Press <kbd>/</kbd> to search, <kbd>&darr;</kbd> to move through results.</div>'+(ids.length?listHTML('Recently read',ids,''):'')+
     `<div class="lbl" style="margin:14px 0 8px">Most asked questions</div><div class="faql">${FAQ_TOP.map(b).join('')}</div>`+
     `<details class="faqd"><summary>All ${FAQ.length} most asked questions</summary><div class="faql">${rest.map(b).join('')}</div></details>`+
-    '<p class="note">From Fannie Mae&rsquo;s top trending Selling Guide FAQs, HUD&rsquo;s FHA FAQs and the questions borrowers ask most. Each opens the sections that answer it first.</p>'+updHTML(); }
+    '<p class="note">From Fannie Mae&rsquo;s top trending Selling Guide FAQs, HUD&rsquo;s FHA FAQs and the questions borrowers ask most. Each opens the sections that answer it first.</p>'+chgHTML()+updHTML(); }
+/* recent agency changes: the newest six, the rest folded; each opens in the reader */
+function chgHTML(){ if(!UPD.length) return '';
+  const li=i=>{ const d=D[i]; return `<li><button class="chgi" data-open="${i}" title="Takes effect: ${esc(d.ue||'')}"><span class="chgd">${udDate(d.ud)}</span><span class="badge b-${d.a}">${AGCOL[d.a]}</span><span class="chgt">${esc(d.t)}</span></button></li>`; };
+  const top=UPD.slice(0,6), rest=UPD.slice(6);
+  return `<div class="lbl" style="margin:18px 0 8px">Recent guideline changes</div><ul class="chgl">${top.map(li).join('')}</ul>`+
+    (rest.length?`<details class="faqd"><summary>All ${UPD.length} changes since ${udDate(D[UPD[UPD.length-1]].ud)}</summary><ul class="chgl">${rest.map(li).join('')}</ul></details>`:'')+
+    '<p class="note">Fannie Mae announcements, Freddie Mac bulletins, FHA mortgagee letters and USDA, FHFA and USCIS notices, in short. The full rules are in the guide sections; always check the effective date on the official page.</p>'; }
 
 /* ============ guideline updates: how old the stored guides are, what the last refreshes changed, and a check for newer
    changes with Claude and web search (the user's own key; tokens only when the button is pressed). A reminder shows once the

@@ -4,9 +4,11 @@ Every change, by the day it was released (newest first), then by section of the 
 the full release notes are in [CHANGELOG.md](CHANGELOG.md). The same list is on the site: https://jcodomo.github.io/mtgcalc/changelog.html
 This file is built from CHANGELOG.md with `npm run changelog`.
 
-## 2026-12-08 - Release 57.41, 57.42, 57.43
+## 2026-12-08 - Release 57.41, 57.42, 57.43, 57.44
 
 ### Income Calculator
+- (57.44) **Guidelines - Recent guideline changes:** 25 agency changes from 2025 and 2026, newest first, each in a few plain lines with when it was announced, when it takes effect and a link to the official source. Freddie Mac: self-employed tax return years by occupancy, LTV and score (Bulletin 2026-16), HomeOne, moved manufactured homes, assets as income (180 months), large deposits and gifts, income starting after the Note date, written analysis, 7-10 financed properties, ADUs, 2-4 unit LTV and military pay. Fannie Mae: verbal VOE and K-1 income (SEL-2026-09), rental income (SEL-2026-08), IRS installment agreements, the income chapter reorganization, ADUs and manufactured homes, limited cash-out cash back, MH Advantage and life estates. FHA: delinquent child support screening (ML 2026-14). Condo project and insurance changes for both. Also the 2027 conforming loan limits, USDA income deductions and PITI ratio, the 2026 government shutdown guidance and TPS for Ethiopia and Somalia.
+- (57.44) Loaded after the stored guides (assets/guidelines/updates.js), so MiniLM meaning search still lines up with the stored guides; the new entries are found by their words. The index line counts them on their own.
 - (57.43) **Two new statements** for every style: IRS e-file acceptances attached (Form 9325), and income checked against source documents (W-2s and 1099s, or what you type). A **Firm legal name (second line)** box is added under Firm.
 
 ### Document Builder
@@ -24,9 +26,11 @@ This file is built from CHANGELOG.md with `npm run changelog`.
 - (57.41) **Profit and loss - Signature lines:** a new choice next to Prepared by: the preparer, and the owner when someone else prepared it (as before); preparer only; owner only; or none. An owner name brought in from the loan file no longer has to appear on the statement.
 
 ### Search, layout & pages
+- (57.44) The six newest are on the start screen and the rest are one click away; each opens in the reader. Search finds them too, and their result cards say **Change** with the date.
 - (57.42) Loads with doc-builder.js?v=57.43 (mt-build-lazy.js?v=57.43 on the 24 pages that load it).
 
 ### Tests & checks
+- (57.44) Test: tests/guidelines-updates.browser.js - 20 of 20 pass.
 - (57.42) Test: tests/doc-builder-lines.browser.js checks it (181 of 181 pass); tests/doc-builder-signing.browser.js 255 of 255.
 
 ## 2026-12-04 - Release 57.40
