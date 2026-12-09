@@ -294,6 +294,23 @@
   /* 57.45: the words of a document with where each sits on its page ({s, x, y, w, h}, y from the top), and the text as readText
      gives it - a form whose columns share their lines (Form 1005 items 1 and 2) can then be read column by column. A PDF's own
      text first; a scan, a drawn-only PDF or a picture is read with Tesseract, which gives the boxes. */
+  /* 57.47: how much ink is inside each box on a PDF page (0 to 1), for check boxes a form draws instead of typing an X - the
+     page is drawn as it prints (with its filled-in fields); rects are {x, y, w, h} in the page's own units, y from the top */
+  async function inkAt(file, pageNo, rects) {
+    var L = await pdfLib(); if (!L) return null;
+    var pdf = await L.getDocument({data: await file.arrayBuffer(), disableWorker: true}).promise;
+    if (pageNo < 1 || pageNo > pdf.numPages) return null;
+    var page = await pdf.getPage(pageNo), k = 3, vp = page.getViewport({scale: k}), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+    try { await page.render({canvasContext: c.getContext('2d', {willReadFrequently: true}), viewport: vp, intent: 'print', background: 'rgb(255,255,255)'}).promise; } catch (e) { return null; }
+    var g = c.getContext('2d', {willReadFrequently: true});
+    return (rects || []).map(function (r) {
+      var x0 = Math.max(0, Math.round(r.x * k)), y0 = Math.max(0, Math.round(r.y * k)), w = Math.min(c.width - x0, Math.round(r.w * k)), h = Math.min(c.height - y0, Math.round(r.h * k));
+      if (w < 2 || h < 2) return 0;
+      var d = g.getImageData(x0, y0, w, h).data, n = 0;
+      for (var i = 0; i < d.length; i += 4) if (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 < 140) n++;
+      return n / (w * h);
+    });
+  }
   async function readWords(file, prog) {
     var name = file.name || '', type = file.type || '', images = [], i;
     if (/\.pdf$/i.test(name) || type === 'application/pdf') {
@@ -906,6 +923,6 @@
     /* v57 phase 4: no polling - the inline library is placed when the page is ready and shortly after clicks, when the Documents panels appear */
     var it = 0; setTimeout(inline, 1500); document.addEventListener('click', function () { clearTimeout(it); it = setTimeout(inline, 300); }, true);
   }
-  window.MTDocs = {__v56: true, readText: readText, readWords: readWords, ocr: ocr, detect: detect, extract: extract, TYPES: TYPES, DEST: DEST, SECTIONS: SECTIONS, open: open, close: close, list: function () { return mem; }, add: add, send: send, queue: queue, EX: EX, __pdfPictures: async function (file) { var L = await pdfLib(), pdf = await L.getDocument({data: await file.arrayBuffer()}).promise, out = []; for (var k = 1; k <= pdf.numPages; k++) out = out.concat(await pdfImages(pdf, await pdf.getPage(k), L)); return out; }, openIncome: function (id) { var d = typeof id === 'object' ? id : find(id); if (d) openIncome(d); }, find: find, ready: function () { return ready || load(); }};
+  window.MTDocs = {__v56: true, readText: readText, readWords: readWords, inkAt: inkAt, ocr: ocr, detect: detect, extract: extract, TYPES: TYPES, DEST: DEST, SECTIONS: SECTIONS, open: open, close: close, list: function () { return mem; }, add: add, send: send, queue: queue, EX: EX, __pdfPictures: async function (file) { var L = await pdfLib(), pdf = await L.getDocument({data: await file.arrayBuffer()}).promise, out = []; for (var k = 1; k <= pdf.numPages; k++) out = out.concat(await pdfImages(pdf, await pdf.getPage(k), L)); return out; }, openIncome: function (id) { var d = typeof id === 'object' ? id : find(id); if (d) openIncome(d); }, find: find, ready: function () { return ready || load(); }};
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
