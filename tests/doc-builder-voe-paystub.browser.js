@@ -60,7 +60,7 @@ localStorage.setItem('mt.builder.v1', JSON.stringify({ voe: { style: 'form', req
 await MTBuild.open('voe'); await sleep(1600);
 ok('a heading read in front of the name is dropped from a saved draft', q(0, 'appName') && q(0, 'appName').value === 'JANE SAMPLE', q(0, 'appName') && q(0, 'appName').value);
 ok('a one-line applicant address is split into street and city', q(0, 'appAddr').value === '12 Sample Lane' && q(0, 'appAddr2').value === 'Sampletown, NY 11000', q(0, 'appAddr').value + ' | ' + q(0, 'appAddr2').value);
-ok('each form has an Employer (item 1) and an Applicant (item 7) section', [...form().querySelectorAll('.vgp b')].map((b) => b.textContent).join('|') === 'Employer - item 1|Applicant - item 7');
+ok('each form has an Employer (item 1) and an Applicant (item 7) section', [...form().querySelectorAll('.vgp b')].map((b) => b.textContent).join('|') === 'Employer - item 1|Applicant - item 7|Tracking');   // 57.48: Tracking is on screen only
 ok('the applicant street offers address suggestions', q(0, 'appAddr').getAttribute('data-addr-pair') === 'appAddr2');
 fire(q(0, 'appId'), 'E-1001'); await sleep(1200);
 let it7 = item(doc().querySelector('.pg'), 7);

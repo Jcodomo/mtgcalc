@@ -918,7 +918,7 @@ body,#calc-root,#suite-root{min-width:0}
       <h2><svg class="icon icon-lg" style="color:var(--sky)"><use href="#i-dollar"/></svg>W-2 Employment &amp; Salary Worksheets</h2>
       <p>Calculate base hourly, salary, YTD variance, overtime, bonus, and commission based on FNMA / FHLMC guidelines.</p>
     </div>
-    <button class="btn btn-add no-print" onclick="addW2()"><svg class="icon"><use href="#i-plus"/></svg>Add Employment / Job</button>
+    <div class="rowflex no-print" style="gap:8px;flex-wrap:wrap;justify-content:flex-end"><button type="button" class="btn no-print" onclick="window.MTBuild&amp;&amp;MTBuild.open('voe',{fromCalc:1})" title="Fill out a VOE request (Form 1005 Part I) for each job here, and compare a returned VOE with these figures"><svg class="icon"><use href="#i-doc"/></svg>Fill out VOE request</button><button class="btn btn-add no-print" onclick="addW2()"><svg class="icon"><use href="#i-plus"/></svg>Add Employment / Job</button></div>
   </div>
   <div id="w2List"></div>
   <div id="combineBox"></div>
@@ -8604,7 +8604,7 @@ window.__mtgcalcBridge = {
 <script src="assets/doc-center.js?v=57.47"></script>
 <script src="assets/income-rules.js?v=57.32"></script>
 <script src="assets/mt-data.js?v=57.16"></script>
-<script src="assets/mt-build-lazy.js?v=57.47"></script>
+<script src="assets/mt-build-lazy.js?v=57.48"></script>
 <script src="assets/ic-simple.js?v=57.12"></script>
 <script src="assets/ghost-bridge.js?v=57.17"></script>
 </body>

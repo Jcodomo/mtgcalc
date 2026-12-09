@@ -7,7 +7,7 @@
   'use strict';
   if (window.MTBuild) return;
   /* 57.19: inlined (the standalone page has no script address) it loads from assets/, where the builder lives */
-  var SRC = (document.currentScript && document.currentScript.src ? document.currentScript.src.replace(/mt-build-lazy\.js[^]*$/, '') : 'assets/') + 'doc-builder.js?v=57.47';
+  var SRC = (document.currentScript && document.currentScript.src ? document.currentScript.src.replace(/mt-build-lazy\.js[^]*$/, '') : 'assets/') + 'doc-builder.js?v=57.48';
   var ORDER = [['addendum', 'Addendum'], ['lease', 'Lease agreement'], ['estimate', 'Contractor estimate'], ['pl', 'Profit and loss'], ['schc', 'Schedule C analysis'], ['pay', 'Pay statement'], ['gift', 'Gift letter'], ['le', 'Loan Estimate draft'], ['commit', 'Commitment letter'], ['lox', 'Letter of explanation'], ['cpa', 'CPA / tax preparer letter'], ['voe', 'VOE request'], ['mi', 'MI & renovation fees']];
   var loading = null, stub;
   function load() {
@@ -48,4 +48,12 @@
   function start() { hooks(); setTimeout(hooks, 400); setTimeout(hooks, 1500); document.addEventListener('click', soon, true); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   window.addEventListener('load', soon);
+  /* 57.48: jobs or a pay stub sent from the Document Builder on another page wait in this browser; on the Income Calculator
+     the builder loads by itself to put them on the W-2 tab */
+  window.addEventListener('load', function () { setTimeout(function () {
+    var p = null; try { p = localStorage.getItem('mt.voe.pending') || localStorage.getItem('mt.pay.pending'); } catch (e) {}
+    if (!p || (window.mortgageSuite && window.mortgageSuite.store) || window.MTBuild !== stub) return;
+    var calc = false; try { calc = (0, eval)('typeof S!=="undefined"&&!!S&&!!S.w2&&typeof newW2==="function"'); } catch (e) {}
+    if (calc) load().catch(function () {});
+  }, 600); });
 })();

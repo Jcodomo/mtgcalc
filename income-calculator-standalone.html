@@ -1238,7 +1238,7 @@ html[data-v25-surface="oled"][data-theme] body *:has(> nav#v23SuitePrimaryNav){ 
       <h2><svg class="icon icon-lg" style="color:var(--sky)"><use href="#i-dollar"/></svg>W-2 Employment &amp; Salary Worksheets</h2>
       <p>Calculate base hourly, salary, YTD variance, overtime, bonus, and commission based on FNMA / FHLMC guidelines.</p>
     </div>
-    <button class="btn btn-add no-print" onclick="addW2()"><svg class="icon"><use href="#i-plus"/></svg>Add Employment / Job</button>
+    <div class="rowflex no-print" style="gap:8px;flex-wrap:wrap;justify-content:flex-end"><button type="button" class="btn no-print" onclick="window.MTBuild&amp;&amp;MTBuild.open('voe',{fromCalc:1})" title="Fill out a VOE request (Form 1005 Part I) for each job here, and compare a returned VOE with these figures"><svg class="icon"><use href="#i-doc"/></svg>Fill out VOE request</button><button class="btn btn-add no-print" onclick="addW2()"><svg class="icon"><use href="#i-plus"/></svg>Add Employment / Job</button></div>
   </div>
   <div id="w2List"></div>
   <div id="combineBox"></div>
@@ -13782,7 +13782,7 @@ window.MTData=M;})();
   'use strict';
   if (window.MTBuild) return;
   /* 57.19: inlined (the standalone page has no script address) it loads from assets/, where the builder lives */
-  var SRC = (document.currentScript && document.currentScript.src ? document.currentScript.src.replace(/mt-build-lazy\.js[^]*$/, '') : 'assets/') + 'doc-builder.js?v=57.47';
+  var SRC = (document.currentScript && document.currentScript.src ? document.currentScript.src.replace(/mt-build-lazy\.js[^]*$/, '') : 'assets/') + 'doc-builder.js?v=57.48';
   var ORDER = [['addendum', 'Addendum'], ['lease', 'Lease agreement'], ['estimate', 'Contractor estimate'], ['pl', 'Profit and loss'], ['schc', 'Schedule C analysis'], ['pay', 'Pay statement'], ['gift', 'Gift letter'], ['le', 'Loan Estimate draft'], ['commit', 'Commitment letter'], ['lox', 'Letter of explanation'], ['cpa', 'CPA / tax preparer letter'], ['voe', 'VOE request'], ['mi', 'MI & renovation fees']];
   var loading = null, stub;
   function load() {
@@ -13823,6 +13823,14 @@ window.MTData=M;})();
   function start() { hooks(); setTimeout(hooks, 400); setTimeout(hooks, 1500); document.addEventListener('click', soon, true); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   window.addEventListener('load', soon);
+  /* 57.48: jobs or a pay stub sent from the Document Builder on another page wait in this browser; on the Income Calculator
+     the builder loads by itself to put them on the W-2 tab */
+  window.addEventListener('load', function () { setTimeout(function () {
+    var p = null; try { p = localStorage.getItem('mt.voe.pending') || localStorage.getItem('mt.pay.pending'); } catch (e) {}
+    if (!p || (window.mortgageSuite && window.mortgageSuite.store) || window.MTBuild !== stub) return;
+    var calc = false; try { calc = (0, eval)('typeof S!=="undefined"&&!!S&&!!S.w2&&typeof newW2==="function"'); } catch (e) {}
+    if (calc) load().catch(function () {});
+  }, 600); });
 })();
 
 </script>

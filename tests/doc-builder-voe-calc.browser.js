@@ -185,6 +185,7 @@ st = await drop(pdf([{ items: LET.map((s, i) => ({ s, x: 72, y: 80 + i * 16, sz:
 R = D().reqs[0]; J = R.chk && R.chk.job;
 ok('employer letter: the employer, its street, city and phone from the letterhead', R.empName === 'Sample Academy Charter School' && R.empAddr1 === '100 Sample Blvd' && R.empAddr2 === 'Sampletown, NY 11000' && R.empPhone === '(555) 010-0300', JSON.stringify([R.empName, R.empAddr1, R.empAddr2, R.empPhone]) + ' | ' + st);
 ok('employer letter: the employee, the salary and the hire date', R.appName === 'Mary Sample' && J && J.freq === 'Annually' && J.rate === 72000 && J.hireDate === '2026-08-24', J && JSON.stringify([R.appName, J.freq, J.rate, J.hireDate]));
+ok('employer letter: the position is the job title (57.48)', J && J.jobTitle === 'Teacher', J && J.jobTitle);
 ok('employer letter: under 2 years on the job, base pay only ($6,000.00 a month)', /Qualifying income: \$6,000\.00 a month/.test(chk()) && /On the job under 2 years/.test(chk()), chk().slice(0, 220));
 
 if (SS && keepS) Object.assign(SS, keepS);
