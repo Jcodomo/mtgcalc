@@ -2822,7 +2822,9 @@
         if (a29) { var y29e = Math.min(foot ? foot.y - 1 : 1e9, under(a29) + mh * 2.6); iv.name = tx(-1e9, a30 ? a30.x - gap : 1e9, under(a29), y29e); if (a30) { var ph = tx(a30.x - mh * 0.5, 1e9, under(a30), y29e); iv.phone = ph ? voePhone(ph) : ''; } }
         /* the signature box under item 26's label, as a grid of small boxes, for MTDocs.inkAt: a rule straight across is the form's
            own line; anything else written there is taken as a signature */
-        var sx0 = a26.x + mh * 0.2, sx1 = (a27 ? a27.x : a26.x + mh * 30) - mh * 1.5, sy0 = a26.y + a26.h + mh * 0.25, sy1 = (a29 ? a29.y : sy0 + mh * 3) - mh * 0.7;
+        /* it ends before item 27's number: the box's own right-hand rule is not ink */
+        var n27 = null; if (a27) L.forEach(function (l) { l.words.forEach(function (w) { if (/^27\.?$/.test(w.s) && w.x < a27.x && a27.x - w.x < mh * 4 && Math.abs(w.y - a27.y) < mh) n27 = w; }); });
+        var sx0 = a26.x + mh * 0.2, sx1 = n27 ? n27.x - mh : (a27 ? a27.x : a26.x + mh * 30) - mh * 1.5, sy0 = a26.y + a26.h + mh * 0.25, sy1 = (a29 ? a29.y : sy0 + mh * 3) - mh * 0.7;
         if (sx1 - sx0 > mh * 4 && sy1 - sy0 > mh * 1.2) { var gr = []; for (var ry = 0; ry < 3; ry++) for (var cx = 0; cx < 8; cx++) gr.push({x: sx0 + (sx1 - sx0) * cx / 8, y: sy0 + (sy1 - sy0) * ry / 3, w: (sx1 - sx0) / 8, h: (sy1 - sy0) / 3}); o.sigGrid = gr; o.sigCols = 8; }
         o.iv = iv;
       }
@@ -3531,9 +3533,9 @@
       return {style: 'form', date: '', loanNumber: String((S && S.file) || ''), auth: 'sign', authText: '',
         company: P.company || '', companyAddr1: P.companyAddr1 || '', companyAddr2: P.companyAddr2 || '', sender: P.processor || P.lo || '', senderTitle: proc ? 'Loan Processor' : P.lo ? 'Loan Officer' : '',
         senderPhone: (proc ? P.procPhone : P.loPhone) || P.phone || '', senderFax: P.lenderFax || '', senderEmail: (proc ? P.procEmail : P.loEmail) || '',
-        reqs: reqs, oPrivacy: true, oInstr: true, oCertify: true, dueBy: '', returnVia: 'fax or email', coverText: '', footerLeft: '', footerRight: ''};
+        reqs: reqs, oPrivacy: true, oInstr: true, oCertify: true, oFill: true, dueBy: '', returnVia: 'fax or email', coverText: '', footerLeft: '', footerRight: ''};
     },
-    fix: function (s) { s.reqs = (s.reqs && s.reqs.length ? s.reqs : [{}]).map(voeReq); if (s.oCertify == null) s.oCertify = true; },
+    fix: function (s) { s.reqs = (s.reqs && s.reqs.length ? s.reqs : [{}]).map(voeReq); if (s.oCertify == null) s.oCertify = true; if (s.oFill == null) s.oFill = true; },
     form: function () {
       var b = 'voe', s = drafts[b], arr = s.reqs = s.reqs && s.reqs.length ? s.reqs : [voeReq()];
       var EMP = [['empName', 'Employer name', {wide: 1}], ['empAttn', 'Attention', {list: 1}], ['empPhone', 'Phone (optional)'],
@@ -3565,6 +3567,7 @@
         (s.style === 'cover' ? '<fieldset><legend>Cover letter</legend><div class="g">' + field(b, 'dueBy', 'Please return it by (optional)', {type: 'date', ph: 'Blank leaves the date out'}) + field(b, 'returnVia', 'Return it by', {list: ['fax or email', 'email', 'fax', 'mail', 'fax, email or mail']}) +
           field(b, 'coverText', 'Letter wording - blank keeps the standard text; {applicant}, {employer} and {lender} fill in the names', {type: 'textarea', wide: 1, rows: 6, ph: B.voe.body(s, arr[0], true)}) + '</div></fieldset>' : '') +
         '<fieldset><legend>Form</legend>' + field(b, 'oPrivacy', 'Privacy Act notice at the top', {type: 'check', wide: 1}) + field(b, 'oInstr', 'Instructions - who completes which part, and that the form goes straight back to the lender', {type: 'check', wide: 1}) + field(b, 'oCertify', 'Your certification that the form was sent straight to the employer (under items 1 and 2)', {type: 'check', wide: 1}) +
+          field(b, 'oFill', 'Boxes the employer can type into in Download PDF - Parts II to IV stay blank for the employer to fill in; item 26 is left for their signature', {type: 'check', wide: 1}) +
         '<div class="g" style="margin-top:8px">' + field(b, 'footerLeft', 'Footer, left', {ph: 'Request for Verification of Employment'}) + field(b, 'footerRight', 'Footer, right - blank prints the form number; a second line goes under it', {type: 'textarea', rows: 2, ph: VOE_FOOT}) + '</div></fieldset>';
     },
     side: function () {
@@ -3585,7 +3588,7 @@
       var due = s.dueBy ? ' by ' + when(s.dueBy) : '', via = s.returnVia ? ' by ' + s.returnVia : '';
       var contact = [s.senderPhone ? 'by phone at ' + s.senderPhone : '', s.senderEmail ? 'by email at ' + s.senderEmail : ''].filter(Boolean).join(' or ');
       var P = [app + ' has applied for a mortgage loan with ' + lender + ' and has authorized us to verify employment with ' + emp + '. The applicant\'s signed authorization is ' + (s.auth === 'attached' ? 'enclosed.' : 'item 8 of the enclosed form.'),
-        'Please complete Part II (present employment) or Part III (previous employment), whichever applies, and Part IV of the enclosed Request for Verification of Employment, and return it directly to me' + due + via + '. Please do not send it through the applicant or any other party.',
+        'Please complete Part II (present employment) or Part III (previous employment), whichever applies, and Part IV of the enclosed Request for Verification of Employment, and return it directly to me' + due + via + '.' + (s.oFill !== false ? ' You can type your answers into the PDF before you sign it.' : '') + ' Please do not send it through the applicant or any other party.',
         'If you have any questions, please contact me' + (contact ? ' ' + contact : '') + '. Thank you for your help.'];
       if (!plain && String(s.coverText || '').trim()) P = String(s.coverText).replace(/\{applicant\}/gi, r.appName || '________').replace(/\{employer\}/gi, r.empName || '________').replace(/\{lender\}/gi, s.company || '________').split(/\n\s*\n/);
       return plain ? P.join('\n\n') : P;
@@ -3599,16 +3602,18 @@
         '<p>Dear ' + esc(who) + ':</p>' + B.voe.body(s, r).map(function (p) { return '<p>' + esc(p.trim()).replace(/\n/g, '<br>') + '</p>'; }).join('') +
         '<p class="vso">Sincerely,</p><div class="sl" data-lab="' + esc('Cover letter' + (many ? ' ' + n : '') + ' - your signature') + '"></div><p class="vsn">' + line([s.sender, s.senderTitle, s.company], '<br>') + '</p><p class="venc">Enclosure: Request for Verification of Employment</p>';
     },
-    /* the Form 1005 layout: Part I from the draft, Parts II to IV empty boxes for the employer */
+    /* the Form 1005 layout: Part I from the draft, Parts II to IV empty boxes for the employer (in the PDF, empty fields they type into) */
     sheet: function (s, r, n, many) {
       var line = function (a) { return a.filter(function (x) { return x && String(x).trim(); }).map(esc).join('<br>'); }, v = function (h) { return h ? '<div class="vv">' + h + '</div>' : ''; };
       var lab = function (no, t) { return '<i>' + (no ? no + '.<s> </s>' : '') + t + '</i>'; };
-      var cell = function (no, t, cs, body, cls, rs) { return '<td' + (cs > 1 ? ' colspan="' + cs + '"' : '') + (rs > 1 ? ' rowspan="' + rs + '"' : '') + (cls ? ' class="' + cls + '"' : '') + '>' + lab(no, t) + (body || '') + '</td>'; };
+      var cell = function (no, t, cs, body, cls, rs, x) { return '<td' + (cs > 1 ? ' colspan="' + cs + '"' : '') + (rs > 1 ? ' rowspan="' + rs + '"' : '') + (cls ? ' class="' + cls + '"' : '') + (x || '') + '>' + lab(no, t) + (body || '') + '</td>'; };
+      /* 57.49: a blank box in Parts II to IV becomes a field in the downloaded PDF that the employer types into - nothing is put in it here */
+      var ff = function (k, m) { return s.oFill === false ? '' : ' data-ff="voe' + n + '.' + k + '"' + (m ? ' data-fm="' + m + '"' : ''); };
       var bx = function (no, t, body, cls) { return '<div class="bx' + (cls ? ' ' + cls : '') + '">' + lab(no, t) + (body || '') + '</div>'; };
-      var cb = function (t) { return '<span class="cbx"><span class="cb"></span>' + t + '</span>'; };
+      var cb = function (t, k) { return '<span class="cbx"><span class="cb"' + (k ? ff(k, 'box') : '') + '></span>' + t + '</span>'; };
       /* each table carries the form's own column lines, as percentages of the 7.5in between the margins */
       var tbl = function (w, rows) { return '<table class="vg"><colgroup>' + w.map(function (x) { return '<col style="width:' + x + '%">'; }).join('') + '</colgroup>' + rows + '</table>'; };
-      var td = function (cs, body, cls, rs) { return '<td' + (cs > 1 ? ' colspan="' + cs + '"' : '') + (rs > 1 ? ' rowspan="' + rs + '"' : '') + (cls ? ' class="' + cls + '"' : '') + '>' + (body || '') + '</td>'; };
+      var td = function (cs, body, cls, rs, x) { return '<td' + (cs > 1 ? ' colspan="' + cs + '"' : '') + (rs > 1 ? ' rowspan="' + rs + '"' : '') + (cls ? ' class="' + cls + '"' : '') + (x || '') + '>' + (body || '') + '</td>'; };
       var pf = function (p, f) { return [p ? 'Phone ' + p : '', f ? 'Fax ' + f : ''].filter(Boolean).join('  '); };
       var attached = s.auth === 'attached';
       var head = '<div class="vt"><b>Request for Verification of Employment</b><span>' + esc(s.loanNumber || '') + '</span></div>' +
@@ -3624,27 +3629,27 @@
         '<tr class="rs2"><td colspan="5" class="st L sq">I have applied for a mortgage loan and stated that I am now or was formerly employed by you. My signature below authorizes verification of this information.</td></tr>' +
         '<tr class="r3">' + cell(7, 'Name and Address of Applicant (include employee or badge number)', 3, v(line([[r.appName, r.appId ? 'Employee no. ' + r.appId : ''].filter(function (x) { return String(x || '').trim(); }).join(' - '), r.appAddr, r.appAddr2])), 'L') + cell(8, 'Signature of Applicant', 2, attached ? v(esc(s.authText || VOE_AUTH)) : '') + '</tr>');
       /* Part II - one grid: the 12B earnings rows, item 13's rows and items 14 to 19 share their lines, as on the form */
-      var dol = function (t) { return td(1, t, 'm') + td(2, '$', 'm'); }, row = function (t, thru) { return td(1, t, 'L m') + td(1, thru ? '<span class="thru">Thru <u></u></span>' : '', thru ? 'tt' : '') + td(2) + td(1); };
-      var pay = '<div class="pay"><span class="c1"></span>' + cb('Annual') + cb('Hourly') + '<span class="c1"></span>' + cb('Monthly') + cb('Other (Specify)') + '<span class="amt">$ <u></u></span>' + cb('Weekly') + '<span></span></div>';
+      var dol = function (t, k) { return td(1, t, 'm') + td(2, '$', 'm', 0, ff('i13_' + k, 'after')); }, row = function (t, k, thru) { return td(1, t, 'L m') + td(1, thru ? '<span class="thru">Thru <u' + ff('i12b_thru', 'line') + '></u></span>' : '', thru ? 'tt' : '', 0, ff('i12b_' + k + '_ytd')) + td(2, '', '', 0, ff('i12b_' + k + '_py1')) + td(1, '', '', 0, ff('i12b_' + k + '_py2')); };
+      var pay = '<div class="pay"><span class="c1"></span>' + cb('Annual', 'i12a_annual') + cb('Hourly', 'i12a_hourly') + '<span class="c1"></span>' + cb('Monthly', 'i12a_monthly') + cb('Other (Specify)', 'i12a_other') + '<span class="amt">$ <u' + ff('i12a', 'line') + '></u></span>' + cb('Weekly', 'i12a_weekly') + '<span></span></div>';
       var II = '<div class="vp">Part II – Verification of Present Employment</div>' + tbl([12.1, 12, 8.3, 3.8, 12, 12.2, 3.7, 8.3, 27.6],
-        '<tr class="r9">' + cell(9, 'Applicant\'s Date of Employment', 3, '', 'L') + cell(10, 'Present Position', 4) + cell(11, 'Probability of Continued Employment', 2) + '</tr>' +
+        '<tr class="r9">' + cell(9, 'Applicant\'s Date of Employment', 3, '', 'L', 0, ff('i9')) + cell(10, 'Present Position', 4, '', '', 0, ff('i10')) + cell(11, 'Probability of Continued Employment', 2, '', '', 0, ff('i11')) + '</tr>' +
         '<tr class="ra">' + td(5, lab('12A', 'Current <b>Gross</b> Base Pay (Enter Amount and Check Period)') + pay, 'L b12a', 4) + td(3, lab(13, 'For Military Personnel Only')) +
-          cell(14, 'If Overtime or Bonus is Applicable, Is Its Continuance Likely?', 1, '<div class="ob"><span>Overtime</span>' + cb('Yes') + cb('No') + '<span>Bonus</span>' + cb('Yes') + cb('No') + '</div>', 'hi w', 3) + '</tr>' +
-        '<tr class="rb">' + td(3, 'Pay Grade', 'm') + '</tr><tr class="rc">' + td(1, 'Type', 'm') + td(2, 'Monthly Amount', 'm') + '</tr>' +
-        '<tr class="rd">' + dol('Base Pay') + cell(15, 'If paid hourly - average hours per week', 1, '', 'w w5', 2) + '</tr>' +
-        '<tr class="re">' + td(5, '<i>12B.<s> </s><b>Gross</b> Earnings</i>', 'L m c') + dol('Rations') + '</tr>' +
-        '<tr class="rf">' + td(1, 'Type', 'L m') + td(1, 'Year To Date', 'm') + td(2, 'Past Year', 'm') + td(1, 'Past Year', 'm') + dol('Flight or Hazard') + cell(16, 'Date of applicant\'s next pay increase', 1, '', 'w', 2) + '</tr>' +
-        '<tr class="rg">' + row('Base Pay', 1) + dol('Clothing') + '</tr>' +
-        '<tr class="rh">' + row('Overtime') + dol('Quarters') + cell(17, 'Projected amount of next pay increase', 1, '', 'w', 2) + '</tr><tr class="ri">' + row('Commissions') + dol('Pro Pay') + '</tr>' +
-        '<tr class="rj">' + row('Bonus') + dol('Overseas or Combat') + cell(18, 'Date of applicant\'s last pay increase', 1, '', 'w') + '</tr>' +
-        '<tr class="rk">' + row('Total') + dol('Variable Housing Allowance') + cell(19, 'Amount of last pay increase', 1, '', 'w') + '</tr>' +
-        '<tr class="rr">' + cell(20, 'Remarks (If employee was off work for any length of time, please indicate time period and reason)', 9, '', 'L') + '</tr>');
+          cell(14, 'If Overtime or Bonus is Applicable, Is Its Continuance Likely?', 1, '<div class="ob"><span>Overtime</span>' + cb('Yes', 'i14_ot_yes') + cb('No', 'i14_ot_no') + '<span>Bonus</span>' + cb('Yes', 'i14_bonus_yes') + cb('No', 'i14_bonus_no') + '</div>', 'hi w', 3) + '</tr>' +
+        '<tr class="rb">' + td(3, 'Pay Grade', 'm', 0, ff('i13_grade', 'after')) + '</tr><tr class="rc">' + td(1, 'Type', 'm') + td(2, 'Monthly Amount', 'm') + '</tr>' +
+        '<tr class="rd">' + dol('Base Pay', 'base') + cell(15, 'If paid hourly - average hours per week', 1, '', 'w w5', 2, ff('i15')) + '</tr>' +
+        '<tr class="re">' + td(5, '<i>12B.<s> </s><b>Gross</b> Earnings</i>', 'L m c') + dol('Rations', 'rations') + '</tr>' +
+        '<tr class="rf">' + td(1, 'Type', 'L m') + td(1, 'Year To Date', 'm') + td(2, 'Past Year', 'm', 0, ff('i12b_py1_year', 'after')) + td(1, 'Past Year', 'm', 0, ff('i12b_py2_year', 'after')) + dol('Flight or Hazard', 'flight') + cell(16, 'Date of applicant\'s next pay increase', 1, '', 'w', 2, ff('i16')) + '</tr>' +
+        '<tr class="rg">' + row('Base Pay', 'base', 1) + dol('Clothing', 'clothing') + '</tr>' +
+        '<tr class="rh">' + row('Overtime', 'ot') + dol('Quarters', 'quarters') + cell(17, 'Projected amount of next pay increase', 1, '', 'w', 2, ff('i17')) + '</tr><tr class="ri">' + row('Commissions', 'comm') + dol('Pro Pay', 'pro') + '</tr>' +
+        '<tr class="rj">' + row('Bonus', 'bonus') + dol('Overseas or Combat', 'overseas') + cell(18, 'Date of applicant\'s last pay increase', 1, '', 'w', 0, ff('i18')) + '</tr>' +
+        '<tr class="rk">' + row('Total', 'total') + dol('Variable Housing Allowance', 'vha') + cell(19, 'Amount of last pay increase', 1, '', 'w', 0, ff('i19')) + '</tr>' +
+        '<tr class="rr">' + cell(20, 'Remarks (If employee was off work for any length of time, please indicate time period and reason)', 9, '', 'L', 0, ff('i20')) + '</tr>');
       var III = '<div class="vp">Part III – Verification of Previous Employment</div>' + tbl([25.1, 23.1, 51.8],
-        '<tr class="r21">' + cell(21, 'Date Hired', 1, '', 'L') + cell(23, 'Salary/Wage at Termination Per (Year) (Month) (Week)', 2, '<div class="sw">' + [['Base', 9.6, 23.4], ['Overtime', 34.8, 48.6], ['Commissions', 63.8, 77.7], ['Bonus', 86.6, 99.5]].map(function (x) { return '<span style="right:calc(' + (100 - x[1]) + '% + 4pt)">' + x[0] + '</span><u style="left:' + x[1] + '%;width:' + (x[2] - x[1]) + '%"></u>'; }).join('') + '</div>', 'c23', 2) + '</tr>' +
-        '<tr class="r22">' + cell(22, 'Date Terminated', 1, '', 'L') + '</tr><tr class="r24">' + cell(24, 'Reason for Leaving', 2, '', 'L') + cell(25, 'Position Held', 1) + '</tr>');
+        '<tr class="r21">' + cell(21, 'Date Hired', 1, '', 'L', 0, ff('i21')) + cell(23, 'Salary/Wage at Termination Per (Year) (Month) (Week)', 2, '<div class="sw">' + [['Base', 9.6, 23.4, 'base'], ['Overtime', 34.8, 48.6, 'ot'], ['Commissions', 63.8, 77.7, 'comm'], ['Bonus', 86.6, 99.5, 'bonus']].map(function (x) { return '<span style="right:calc(' + (100 - x[1]) + '% + 4pt)">' + x[0] + '</span><u style="left:' + x[1] + '%;width:' + (x[2] - x[1]) + '%"' + ff('i23_' + x[3], 'line') + '></u>'; }).join('') + '</div>', 'c23', 2) + '</tr>' +
+        '<tr class="r22">' + cell(22, 'Date Terminated', 1, '', 'L', 0, ff('i22')) + '</tr><tr class="r24">' + cell(24, 'Reason for Leaving', 2, '', 'L', 0, ff('i24')) + cell(25, 'Position Held', 1, '', '', 0, ff('i25')) + '</tr>');
       var IV = '<div class="vp v4"><b>Part IV – Authorized Signature -</b> ' + VOE_PENALTY + '</div>' + tbl([46.7, 31.2, 22.1],
-        '<tr class="r26">' + cell(26, 'Signature of Employer', 1, '', 'L') + cell(27, 'Title (Please print or type)', 1) + cell(28, 'Date', 1, '', '', 2) + '</tr>' +
-        '<tr class="r29">' + cell(29, 'Please print or type name signed in Item 26.', 1, '', 'L') + cell(30, 'Phone No.', 1) + '</tr>');
+        '<tr class="r26">' + cell(26, 'Signature of Employer', 1, '', 'L') + cell(27, 'Title (Please print or type)', 1, '', '', 0, ff('i27')) + cell(28, 'Date', 1, '', '', 2, ff('i28')) + '</tr>' +
+        '<tr class="r29">' + cell(29, 'Please print or type name signed in Item 26.', 1, '', 'L', 0, ff('i29')) + cell(30, 'Phone No.', 1, '', '', 0, ff('i30')) + '</tr>');
       var ft = function (x) { return esc(String(x || '')).replace(/\r?\n/g, '<br>'); };
       return head + I + II + III + IV + '<div class="vf"><span>' + ft(s.footerLeft || 'Request for Verification of Employment') + '</span><span>' + ft(s.footerRight == null || s.footerRight === '' ? VOE_FOOT : s.footerRight) + '</span></div>';
     },
@@ -4559,8 +4564,42 @@
     mc.fontKerning = 'none';   /* PDF text has no kerning (the page does: "Te", "AY" sit tighter), so the word is measured as the PDF will draw it */
     return mc.measureText(s).width * size / 100;
   }
+  /* 57.49: where a marked box's field sits, in points from the page's top left. data-fm: box = a check box over it; line = typed on
+     the rule; after = right of the box's printed words; below (the default) = under the box's label, one line high unless it is
+     item 20 (remarks) */
+  function ffOp(el, r, k, X, Y) {
+    var m = el.getAttribute('data-fm') || 'below', name = el.getAttribute('data-ff'), pt = 1 / k, x0, x1, y0, y1, kind = 'text', ml = false;
+    if (m === 'box') { x0 = r.left; x1 = r.right; y0 = r.top; y1 = r.bottom; kind = 'box'; }
+    else if (m === 'line') { x0 = r.left; x1 = r.right; y1 = r.bottom - 0.5 * pt; y0 = y1 - 10 * pt; }
+    else if (m === 'after') {
+      var rg = el.ownerDocument.createRange(), end = r.left; rg.selectNodeContents(el);
+      Array.prototype.forEach.call(rg.getClientRects(), function (q) { if (q.width > 0.5) end = Math.max(end, q.right); });
+      x0 = end + 3 * pt; x1 = r.right - 2 * pt; y0 = r.top + pt; y1 = r.bottom - pt;
+    } else {
+      /* typed under the label's words, not its item number - as on a typed form, and where the reader looks for it */
+      var lab = el.querySelector('i, .thru'), sp = lab && lab.querySelector('s'), top = lab ? lab.getBoundingClientRect().bottom : r.top; ml = /\.i20$/.test(name);
+      x0 = sp ? sp.getBoundingClientRect().right + pt : r.left + 3 * pt; x1 = r.right - 2 * pt; y0 = top + 0.5 * pt; y1 = r.bottom - pt; if (!ml) y1 = Math.min(y1, y0 + 13 * pt);
+    }
+    if (x1 - x0 < 6 * pt || y1 - y0 < 5 * pt) return null;
+    var h = (y1 - y0) * k;
+    return {t: 'field', name: name, kind: kind, ml: ml, x: X(x0), y: Y(y0), w: (x1 - x0) * k, h: h, fs: ml ? 9 : Math.max(6, Math.min(9, h * 0.72))};
+  }
+  function ffOps(pg) {
+    var R = pg.getBoundingClientRect(), k = 612 / R.width, X = function (x) { return (x - R.left) * k; }, Y = function (y) { return (y - R.top) * k; };
+    return Array.prototype.map.call(pg.querySelectorAll('[data-ff]'), function (el) { return ffOp(el, el.getBoundingClientRect(), k, X, Y); }).filter(Boolean);
+  }
+  /* an empty field, no border or fill, so the page prints as it shows; a check box marks with an X */
+  function pdfField(out, o, top) {
+    var A = window.jspdf || {}, F;
+    try {
+      if (o.kind === 'box') { if (!A.AcroFormCheckBox) return; F = new A.AcroFormCheckBox(); F.caption = '8'; F.appearanceState = 'Off'; }
+      else { if (!A.AcroFormTextField) return; F = new A.AcroFormTextField(); F.multiline = !!o.ml; F.fontSize = o.fs; F.value = ''; }
+      F.fieldName = o.name; F.Rect = [o.x, o.y - top, o.w, o.h]; out.addField(F);
+    } catch (e) {}
+  }
   async function vectorPdf(J, pgs) {
-    var out = new J({unit: 'pt', format: 'letter', compress: true}), W = 612, H = 792, first = true, mc = document.createElement('canvas').getContext('2d');
+    /* jsPDF 2.5.1 writes form fields as empty streams when it compresses, and PDF readers then drop them: a page with fields is not compressed */
+    var out = new J({unit: 'pt', format: 'letter', compress: !pgs.some(function (p) { return p.querySelector('[data-ff]'); })}), W = 612, H = 792, first = true, mc = document.createElement('canvas').getContext('2d');
     for (var pi = 0; pi < pgs.length; pi++) {
       var pg = pgs[pi], win = pg.ownerDocument.defaultView, R = pg.getBoundingClientRect(), k = W / R.width, kf = W / pg.offsetWidth;   /* k: positions (the preview may be scaled), kf: font sizes */
       var slices = Math.max(1, Math.ceil(R.height * k / H - 0.01)), ops = [];
@@ -4583,6 +4622,7 @@
           var lr = el.getClientRects()[0]; if (lr) ops.push({t: 'text', s: mark, x: X(lr.left) - (parseFloat(cs.fontSize) * kf) * (mark.length > 1 ? 1.4 : 0.9), base: Y(lr.top) + (parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2) * k * 0.5 + parseFloat(cs.fontSize) * kf * 0.35, size: parseFloat(cs.fontSize) * kf, f: pdfFont(cs), c: rgbOf(cs.color)});
         }
       });
+      ops = ops.concat(ffOps(pg));
       /* text: word by word at its laid-out position */
       var tw = pg.ownerDocument.createTreeWalker(pg, 4), node, rg = pg.ownerDocument.createRange();
       while ((node = tw.nextNode())) {
@@ -4608,6 +4648,7 @@
         for (var oi = 0; oi < ops.length; oi++) {
           var o = ops[oi];
           if (o.t === 'rect' && inS(o.y + o.h / 2)) { out.setFillColor(o.c.r, o.c.g, o.c.b); out.rect(o.x, o.y - top, o.w, o.h, 'F'); }
+          else if (o.t === 'field') { if (inS(o.y + o.h / 2)) pdfField(out, o, top); }
           else if (o.t === 'line' && inS((o.y1 + o.y2) / 2)) { out.setDrawColor(o.c.r, o.c.g, o.c.b); out.setLineWidth(o.w); if (o.dash) out.setLineDashPattern(o.dash, 0); out.line(o.x1 + o.xo, o.y1 - top, o.x2 + o.xo, o.y2 - top); if (o.dash) out.setLineDashPattern([], 0); }
           else if (o.t === 'img' && inS(o.y + o.h / 2)) {
             try {
@@ -4678,6 +4719,7 @@
         for (var y = 0; y < cv.height - 4; y += ph) {
           var sl = document.createElement('canvas'); sl.width = cv.width; sl.height = Math.min(ph, cv.height - y); sl.getContext('2d').fillStyle = '#fff'; sl.getContext('2d').fillRect(0, 0, sl.width, sl.height); sl.getContext('2d').drawImage(cv, 0, y, cv.width, sl.height, 0, 0, cv.width, sl.height);
           if (!first) out.addPage(); first = false; out.addImage(sl.toDataURL('image/jpeg', .92), 'JPEG', 0, 0, W, sl.height * W / cv.width);
+          var t0 = y * W / cv.width, t1 = t0 + sl.height * W / cv.width; ffOps(pgs[i]).forEach(function (o) { var c = o.y + o.h / 2; if (c >= t0 && c < t1) pdfField(out, o, t0); });
         }
       }
       var nm = (B[cur].label + ' ' + (names((drafts[cur].buyers || drafts[cur].borrowers || drafts[cur].tenants || (drafts[cur].reqs || []).map(function (r) { return r && r.appName; })))[0] || '') + ' ' + iso()).replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim();

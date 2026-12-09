@@ -12707,18 +12707,42 @@ window.__mtgcalcBridge = {
       return n / (w * h);
     });
   }
+  /* 57.49: what was typed into a PDF's form fields (a filled-in VOE sent back unflattened), as words where the field sits -
+     a ticked check box reads as an X before its label; the page's own text does not include them */
+  async function formWords(pg, vp) {
+    var out = [], an = []; try { an = await pg.getAnnotations(); } catch (e) { return out; }
+    (an || []).forEach(function (a) {
+      if (!a || a.subtype !== 'Widget' || !a.rect) return;
+      var x0 = Math.min(a.rect[0], a.rect[2]), y0 = vp.height - Math.max(a.rect[1], a.rect[3]), rh = Math.abs(a.rect[3] - a.rect[1]);
+      if (a.checkBox || a.radioButton) { var v0 = a.fieldValue; if (v0 && v0 !== 'Off' && (!a.radioButton || v0 === a.buttonValue)) out.push({s: 'X', x: x0 + rh * 0.1, y: y0, w: rh * 0.8, h: rh}); return; }
+      if (a.fieldType !== 'Tx') return;
+      var v = String(Array.isArray(a.fieldValue) ? a.fieldValue.join(' ') : a.fieldValue == null ? '' : a.fieldValue); if (!v.trim()) return;
+      var fs = a.defaultAppearanceData && +a.defaultAppearanceData.fontSize, h = fs > 0 ? Math.min(fs, rh) : Math.max(6, Math.min(10, a.multiLine ? 10 : rh * 0.7));
+      var top = a.multiLine ? y0 + 2 : y0 + Math.max(0, (rh - h) / 2);
+      v.split(/\r\n|\r|\n/).forEach(function (ln, li) { var x = x0 + 2; ln.split(/(\s+)/).forEach(function (s) { if (!s) return; var w = s.length * h * 0.5; if (s.trim()) out.push({s: s, x: x, y: top + li * h * 1.15, w: w, h: h}); x += w; }); });
+    });
+    return out;
+  }
+  function wordsText(pages) {
+    return pages.map(function (pg) {
+      var ws = pg.words.slice().sort(function (a, b) { return (a.y + a.h / 2) - (b.y + b.h / 2) || a.x - b.x; }), rows = [];
+      ws.forEach(function (w) { var c = w.y + w.h / 2, r = rows[rows.length - 1]; if (!r || Math.abs(c - r.c) > Math.min(r.h, w.h) * 0.5) { r = {c: c, h: w.h, ws: []}; rows.push(r); } r.ws.push(w); });
+      return rows.map(function (r) { return r.ws.sort(function (a, b) { return a.x - b.x; }).map(function (w) { return w.s; }).join(' ').replace(/\s+/g, ' ').trim(); }).join('\n');
+    }).join('\n');
+  }
   async function readWords(file, prog) {
     var name = file.name || '', type = file.type || '', images = [], i;
     if (/\.pdf$/i.test(name) || type === 'application/pdf') {
       var L = await pdfLib(); if (!L) throw new Error('The PDF reader could not be loaded.');
-      var pdf = await L.getDocument({data: await file.arrayBuffer(), disableWorker: true}).promise, pages = [];
+      var pdf = await L.getDocument({data: await file.arrayBuffer(), disableWorker: true}).promise, pages = [], typed = false;
       for (var p = 1; p <= Math.min(pdf.numPages, 6); p++) {
         var pg = await pdf.getPage(p), vp = pg.getViewport({scale: 1}), tc = await pg.getTextContent(), words = [];
         (tc.items || []).forEach(function (it) { var s = String(it.str || ''); if (!s.trim()) return; var tr = it.transform || [1, 0, 0, 1, 0, 0], h = Math.abs(tr[3]) || it.height || 10;
           words.push({s: s, x: tr[4], y: vp.height - tr[5] - h * 0.8, w: it.width || s.length * h * 0.5, h: h}); });
+        var fw = await formWords(pg, vp); if (fw.length) { words = words.concat(fw); typed = true; }
         pages.push({w: vp.width, h: vp.height, words: words});
       }
-      if (pages.some(function (q) { return q.words.length > 20; }) && readable(pages.map(function (q) { return q.words.map(function (w) { return w.s; }).join(' '); }).join('\n'))) return {pages: pages, text: await pdfText(file, prog), how: 'pdf'};
+      if (pages.some(function (q) { return q.words.length > 20; }) && readable(pages.map(function (q) { return q.words.map(function (w) { return w.s; }).join(' '); }).join('\n'))) return {pages: pages, text: typed ? wordsText(pages) : await pdfText(file, prog), how: 'pdf'};
       for (i = 1; i <= Math.min(pdf.numPages, 4); i++) { var page = await pdf.getPage(i), v2 = page.getViewport({scale: 2}), c = document.createElement('canvas'); c.width = v2.width; c.height = v2.height;
         try { await page.render({canvasContext: c.getContext('2d'), viewport: v2, intent: 'print', background: 'rgb(255,255,255)'}).promise; } catch (e) {}
         if (blankCanvas(c)) { var pics = await pdfImages(pdf, page, L); if (pics.length) { images = images.concat(pics); continue; } } images.push(c); }
@@ -13782,7 +13806,7 @@ window.MTData=M;})();
   'use strict';
   if (window.MTBuild) return;
   /* 57.19: inlined (the standalone page has no script address) it loads from assets/, where the builder lives */
-  var SRC = (document.currentScript && document.currentScript.src ? document.currentScript.src.replace(/mt-build-lazy\.js[^]*$/, '') : 'assets/') + 'doc-builder.js?v=57.48';
+  var SRC = (document.currentScript && document.currentScript.src ? document.currentScript.src.replace(/mt-build-lazy\.js[^]*$/, '') : 'assets/') + 'doc-builder.js?v=57.49';
   var ORDER = [['addendum', 'Addendum'], ['lease', 'Lease agreement'], ['estimate', 'Contractor estimate'], ['pl', 'Profit and loss'], ['schc', 'Schedule C analysis'], ['pay', 'Pay statement'], ['gift', 'Gift letter'], ['le', 'Loan Estimate draft'], ['commit', 'Commitment letter'], ['lox', 'Letter of explanation'], ['cpa', 'CPA / tax preparer letter'], ['voe', 'VOE request'], ['mi', 'MI & renovation fees']];
   var loading = null, stub;
   function load() {

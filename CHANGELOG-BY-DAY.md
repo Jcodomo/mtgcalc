@@ -4,6 +4,23 @@ Every change, by the day it was released (newest first), then by section of the 
 the full release notes are in [CHANGELOG.md](CHANGELOG.md). The same list is on the site: https://jcodomo.github.io/mtgcalc/changelog.html
 This file is built from CHANGELOG.md with `npm run changelog`.
 
+## 2026-12-09 - Release 57.49
+
+### Documents & OCR
+- (57.49) **Boxes the employer can type into:** Download PDF now puts an empty form field over every box of Parts II to IV - items 9 to 25 and 27 to 30, the 12B earnings grid with its Thru date and years, item 13's pay lines, and check boxes for 12A's pay period and item 14's Yes / No. The employer types their own answers in a PDF reader or an e-signature service and signs item 26, which has no field so the signature is theirs. Nothing is filled in for them, the fields have no border, and the page prints exactly as before. Each form's fields are named for it (voe1.i10, voe2.i10, ...), so a request to two employers keeps them apart.
+- (57.49) **The answers come back:** a returned VOE that still has its fields is read from what was typed into them; one that an e-signature service flattened is read from the page as before. A ticked box counts as an X. Every PDF the app reads now picks up typed form fields, not only the VOE.
+- (57.49) Form fields are written with compression off: jsPDF 2.5.1 writes them as empty streams when it compresses, and PDF readers drop them. Pages without fields are compressed as before.
+
+### Document Builder
+- (57.49) **On by default, in the Form section:** "Boxes the employer can type into in Download PDF" turns them off for a request that will be printed and faxed. When on, the cover letter adds "You can type your answers into the PDF before you sign it."
+- (57.49) Test: new tests/doc-builder-voe-fill.browser.js (sample data only) - 19 of 19 pass: the option and the letter; every field of Parts II to IV present, empty, borderless, check boxes where the form has boxes, none on item 26, each in its box; the page's text unchanged; no fields with the option off; two forms with their own fields; a VOE filled in with a PDF program (pdf-lib) read back - pay, period, hire date, 12B, title, item 14's ticked No, the raise, remarks, Part IV and its blank signature and date - and the same signed, dated and flattened. tests/doc-builder-voe.browser.js 39 of 39 (allows the new option), tests/doc-builder-voe-push.browser.js 48 of 48, tests/doc-builder-voe-calc.browser.js 31 of 31, tests/doc-builder-voe-read.browser.js 43 of 43, tests/doc-builder-voe-paystub.browser.js 27 of 27, tests/doc-builder-lines.browser.js 192 of 192, tests/doc-builder-signing.browser.js 272 of 272, tests/doc-builder-cpa-read.browser.js 34 of 34, tests/guidelines-updates.browser.js 20 of 20. npm test passes; the static check passes.
+
+### Signatures & Ghost
+- (57.49) **Reading fix:** the item 26 signature check stops before item 27's number, so the box's right-hand rule is not taken for a signature. Each field starts under its label's words rather than its item number, where a typed answer is looked for.
+
+### Search, layout & pages
+- (57.49) Loads with doc-builder.js?v=57.49 (mt-build-lazy.js?v=57.49 on the pages that load it, and the inline copy in income-calculator-standalone.html) and doc-center.js?v=57.49 (readWords also in the standalone page's inline copy).
+
 ## 2026-12-08 - Release 57.41, 57.42, 57.43, 57.44, 57.45, 57.46, 57.47, 57.48
 
 ### Income Calculator
