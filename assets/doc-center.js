@@ -582,7 +582,7 @@
     nqmbank: function (L, t) {
       var NQ = window.NQM, list = NQ && NQ.parseBank ? NQ.parseBank(t) : [];
       if (!list.length) { var d = amt(L, ['total deposits and other credits', 'deposits and other credits', 'deposits and additions', 'total deposits', 'total credits'], {avoid: /number|#|count/}); if (d) list = [{label: '', deposits: d.v, transfers: 0}]; }
-      return list.map(function (s) { var x = row('Deposits' + (s.label ? ' - ' + s.label : ''), s.deposits, 'calc:nqm.bank', true, s.transfers ? 'Transfers in ' + usd(s.transfers) + ' go to Less: transfers / ineligible' : ''); x.meta = {label: s.label, transfers: s.transfers}; return x; });
+      return list.map(function (s) { var x = row('Deposits' + (s.label ? ' - ' + s.label : ''), s.deposits, 'calc:nqm.bank', true, [s.transfers ? 'Transfers in ' + usd(s.transfers) + ' go to Excluded other deposits' : '', s.nsf ? s.nsf + ' NSF / overdraft item' + (s.nsf === 1 ? '' : 's') : ''].filter(Boolean).join('; ')); x.meta = {label: s.label, transfers: s.transfers, nsf: s.nsf || 0, bank: s.bank || '', last4: s.last4 || ''}; return x; });
     },
     retirement: function (L) {
       var b = amt(L, ['vested balance', 'vested value', 'total account value', 'ending balance', 'total value', 'market value', 'account balance', 'closing balance'], {avoid: /beginning|previous|loan/});
@@ -717,6 +717,10 @@
         if (k < 0) for (var j2 = 0; j2 < 24; j2++) if (!N(dep[j2].gross)) { k = j2; break; }
         if (k < 0) return false;
         dep[k].gross = v; dep[k].inel = meta && meta.transfers || 0; if (lab) dep[k].label = lab;
+        /* 57.52: the bank statement income calculator also takes the NSF count, the bank and the account's last 4 digits */
+        if (meta && meta.nsf != null) dep[k].nsf = meta.nsf;
+        if (meta && meta.bank && !String(q.bank.bankName || '').trim()) q.bank.bankName = meta.bank;
+        if (meta && meta.last4) { var a4 = String(q.bank.acct || '').trim(); if (!a4) q.bank.acct = meta.last4; else if (a4.split(/[,\s]+/).indexOf(meta.last4) < 0 && /^[\d,\s]+$/.test(a4)) q.bank.acct = a4 + ', ' + meta.last4; }
         q.shown = q.shown || {}; q.shown.bank = true; q.bank.use = true;
       } else {
         var parts = dest.slice(9).split('.'); q[parts[0]][parts[1]] = v; q.shown = q.shown || {}; q.shown[parts[0]] = true; q[parts[0]].use = true;
