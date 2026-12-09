@@ -1,5 +1,6 @@
 // Browser test for 57.46: the Document Builder's VOE request - item 7, paystubs and Ghost Calligrapher (sample data only). Run as
-// an async function body in full-suite.html (e.g. with a headless driver). Every document here is drawn or made by the test:
+// an async function body in full-suite.html or income-calculator.html (e.g. with a headless driver); on income-calculator.html it also
+// checks the calculator's own Documents reader (57.51). Every document here is drawn or made by the test:
 //   - a report heading read in front of the borrower's name is dropped, in the Income Calculator's reader and in a saved draft,
 //     and an applicant address saved on one line is split into street and city/state/ZIP;
 //   - each form has an Employer (item 1) and an Applicant (item 7) section; Clear applicant empties only the applicant, and
@@ -104,6 +105,57 @@ ok('paystub screenshot: salary $2,500 semi-monthly, year to date $52,500 through
 const incB = jB && MTIncomeCalc.calcW2(Object.assign(MTIncomeCalc.newW2(), JSON.parse(JSON.stringify(jB)))).total;
 ok('paystub screenshot: the income check shows the Income Calculator\'s qualifying income', jB && incB > 0 && chk().indexOf('(from the paystub paystub-sample-tax.png)Qualifying income: ' + usd(incB) + ' a month') >= 0, usd(incB || 0) + ' | ' + chk().slice(0, 400));
 ok('nothing from the paystubs is printed on the request', !/46,000|3,450|52,500|2,500\.00|25\.00/.test(text(doc().body)));
+
+// 3b. (57.51) a projected paystub mock-up: two tables (this period, the year to date), a pay rate with its period printed beside the
+//     employer's address, the name above the words printed beside it, a check date still to come and a watermark through a row
+const md = (d) => String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0') + '/' + d.getFullYear();
+const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const t0 = new Date(); t0.setHours(12, 0, 0, 0);
+const pEnd = new Date(+t0 - 5 * 864e5), pStart = new Date(+pEnd - 13 * 864e5), pChk = new Date(+t0 + 2 * 864e5);
+const row = (y, cells, sz = 10) => cells.map(([s, x]) => [s, x, y, sz]);
+const C = stub([['PROJECTED', 55, 40, 14, true], ['PAYSTUB', 55, 58, 14, true], ['MOCKUP', 55, 76, 14, true], ['NOT AN ACTUAL PAYSTUB', 55, 96, 11, true],
+  ['Projection based on earlier paystubs. Payroll coding, taxes and net pay may differ when payroll is processed.', 55, 112, 9],
+  ['Sample Academy Charter School', 55, 140, 13, true], ['Projected Check Date: ' + md(pChk), 560, 146, 11], ['DBA: Sample Academy', 55, 158, 11],
+  ['Pay Period: ' + md(pStart) + ' - ' + md(pEnd), 560, 164, 11], ['100 Sample Blvd, Sampletown, NY 11000', 55, 182, 11], ['Pay Rate: $80,000.00 Annual', 560, 182, 11],
+  ['Mary Sample', 55, 214, 12, true], ['Employee ID: E-2002', 380, 220, 11], ['Estimated Net Pay', 720, 226, 11], ['34 Sample Court, Sampletown, NY 11002', 55, 240, 11],
+  ['Department: 1001', 380, 246, 11], ['USD $2,400.00', 720, 252, 12, true], ['Business Title: Teacher', 380, 270, 11],
+  ['Current Hours and Earnings - Projected', 55, 310, 11, true], ['Tax Withholding / Status', 520, 310, 11, true],
+  ...row(330, [['Description', 55], ['Hours', 230], ['Earnings', 330], ['Description', 520], ['Federal', 700], ['NY State', 820]]),
+  ...row(348, [['Regular', 55], ['72.00', 230], ['2,769.23', 330], ['Marital Status', 520], ['Single', 700], ['Single', 820]]),
+  ...row(366, [['Holiday Pay', 55], ['8.00', 230], ['307.69', 330], ['Allowance/Credit', 520], ['0.00', 700], ['0.00', 820]]),
+  ...row(384, [['Gross Pay', 55], ['3,076.92', 330]]), ...row(402, [['Deductions', 55], ['0.00', 330]]),
+  ['YTD Hours and Earnings - Projected', 55, 440, 11, true], ['Company-Paid Benefits - Projected', 520, 440, 11, true],
+  ...row(460, [['Description', 55], ['Hours', 230], ['Earnings', 330], ['Description', 520], ['Current', 700], ['YTD', 820]]),
+  ...row(478, [['Regular', 55], ['600.00', 230], ['21,000.00', 330], ['Dental Plan', 520], ['10.00', 700], ['120.00', 820]]),
+  ...row(496, [['Holiday Pay', 55], ['40.00', 230], ['1,400.00', 330], ['Vision Plan', 520], ['5.00', 700], ['60.00', 820]]),
+  ...row(514, [['Personal Time', 55], ['8.00', 230], ['300.00', 330]]),
+  ...row(532, [['Sick', 55], ['16.00', 230], ['600.00', 330], ['Life Insurance', 520], ['2.00', 700], ['24.00', 820]]),
+  ...row(550, [['Gross Pay', 55], ['23,300.00', 330]]), ['SAMPLE - NOT', 170, 550, 16], ['EMPLOYER', 420, 550, 16], ['ISSUED', 760, 550, 16],
+  ...row(568, [['Fed Taxable Gross', 55], ['23,100.00', 330]]),
+  ['Taxes and Deductions - Estimated', 55, 610, 11, true], ['Direct Deposit / Net Pay - Estimated', 520, 610, 11, true],
+  ...row(630, [['Taxes', 55], ['Current', 230], ['YTD', 330], ['Projected Net Pay', 520], ['2,400.00', 820]]),
+  ...row(648, [['Fed Withholding', 55], ['300.00', 230], ['2,100.00', 330]]), ...row(666, [['Total Taxes', 55], ['520.00', 230], ['3,600.00', 330]])]);
+st = await drop(textPdf(C.items, 'paystub-projected.pdf'));
+R = D().reqs.find((r) => r.empName === 'Sample Academy Charter School');
+const jC = R && R.chk && R.chk.job;
+ok('projected paystub: a third form, the employer and its address without the pay rate printed beside it', R && R.empAddr1 === '100 Sample Blvd' && R.empAddr2 === 'Sampletown, NY 11000' && D().reqs.length === 3, st + ' | ' + JSON.stringify(D().reqs.map((r) => [r.empName, r.empAddr1, r.empAddr2])));
+ok('projected paystub: the employee is the name above the address, not the words beside it', R && R.appName === 'Mary Sample' && R.appId === 'E-2002' && R.appAddr === '34 Sample Court' && R.appAddr2 === 'Sampletown, NY 11002', R && JSON.stringify([R.appName, R.appId, R.appAddr, R.appAddr2]));
+ok('projected paystub: the yearly pay rate, the year-to-date table (not this period) and the period end', jC && jC.freq === 'Annually' && jC.rate === 80000 && jC.y1.base === 23300 && jC.ytdThru === iso(pEnd) && jC.jobTitle === 'Teacher', jC && JSON.stringify([jC.freq, jC.rate, jC.y1, jC.ytdThru, jC.jobTitle]));
+ok('projected paystub: marked as not issued by the employer, in the status, on the check and in the notes', /paystub-projected\.pdf is marked "PROJECTED PAYSTUB MOCKUP" - the employer did not issue it, so it verifies nothing/.test(st) && R.chk.mark === 'PROJECTED PAYSTUB MOCKUP' &&
+  chk().indexOf('Marked "PROJECTED PAYSTUB MOCKUP" - not issued by the employer: this is what it says, not a verification') >= 0 && /^Marked "PROJECTED PAYSTUB MOCKUP" - not issued by the employer/.test(jC.notes || ''), st);
+ok('projected paystub: a check date still to come is flagged', st.indexOf('the check date on the paystub (' + md(pChk) + ') is after today - it has not been paid yet') >= 0, st);
+ok('projected paystub: nothing of it is printed on the request', !/80,000|23,300|21,000/.test(text(doc().body)));
+
+// 3c. (57.51) the Income Calculator's own Documents reader: the same paystub is read the same way, and a marked document is never applied
+//     (on income-calculator.html only - full-suite.html has no Documents reader)
+if ((() => { try { return typeof (0, eval)('handleFiles') === 'function'; } catch (e) { return false; } })()) { const G = (n) => (0, eval)(n), IDOCS = G('DOCS'), keepAuto = G('AUTO_APPLY'), n0 = IDOCS.length, w0 = JSON.stringify(SS ? SS.w2 : []);
+  G('AUTO_APPLY = true'); await G('handleFiles')([textPdf(C.items, 'paystub-projected.pdf')]); await sleep(600);
+  const dC = IDOCS[IDOCS.length - 1], fv = (slot) => { const x = dC && dC.fields.find((f) => f.slot === slot); return x ? x.value : undefined; };
+  const card = [...document.querySelectorAll('.doc-card')].map((c) => c.innerText.replace(/\s+/g, ' ')).find((t) => /paystub-projected\.pdf/.test(t)) || '';
+  ok('Income Calculator reader: the year-to-date table (its gross pay for reference), the yearly rate and the period end', dC && dC.type === 'paystub' && fv('base') === 23300 && fv('_grossYTD') === 23300 && fv('rate') === 80000 && fv('freq') === 'Annually' && fv('ytdThru') === iso(pEnd), dC && dC.fields.map((f) => f.slot + '=' + f.value).join(' '));
+  ok('Income Calculator reader: marked, and not applied even with auto-apply on', dC && dC.mark === 'PROJECTED PAYSTUB MOCKUP' && JSON.stringify(SS ? SS.w2 : []) === w0, dC && dC.mark);
+  ok('Income Calculator reader: the card says it verifies nothing and was not applied', /Marked .PROJECTED PAYSTUB MOCKUP.\. The document says the employer did not issue it, so it verifies nothing and was not applied/.test(card), card.slice(0, 300));
+  G('AUTO_APPLY = ' + keepAuto); IDOCS.length = n0; G('renderDocs')(); }
 
 // 4. the Income Calculator's reader: a report heading on the borrower's line is not part of the name
 const name = (s) => (MTIncomeReader.extractFields('wvoe', s).find((f) => f.slot === '_borrower') || {}).value;

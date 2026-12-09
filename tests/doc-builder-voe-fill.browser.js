@@ -98,6 +98,18 @@ ok('a 12B total that adds up is not flagged', !/12B total/.test(st), '');
 const signed = await fillIn(bytes, { name: 'voe-back-signed.pdf', date: '11/25/2026', sign: true, flat: true });
 st = await drop(signed); R = D().reqs[0]; J = R.chk && R.chk.job;
 ok('signed, dated and flattened by an e-signature service: still read, and the signature and date are seen', J && J.rate === 62400 && J.y1.base === 56900 && J.jobTitle === 'Teacher' && /dated 11\/25\/2026, signed/.test(J.notes) && !/signature box/.test(st) && !/did not date/.test(st), (J && J.notes.split('\n').pop()) + ' | ' + st.slice(-200));
+
+// 5. (57.51) the Income Calculator's own Documents reader reads a returned Form 1005 by its boxes, as the VOE request does
+{ const G = (n) => (0, eval)(n), IDOCS = G('DOCS'), keepAuto = G('AUTO_APPLY'), n0 = IDOCS.length;
+  G('AUTO_APPLY = false'); for (const f of [back, signed]) await G('handleFiles')([f]); await sleep(500);
+  const [dT, dS] = IDOCS.slice(-2), fv = (d, slot, col) => { const x = d && d.fields.find((f) => f.slot === slot && (!col || f.col === col)); return x ? x.value : undefined; };
+  ok('Income Calculator reader: a returned Form 1005 is read by its boxes', dT && dT.type === 'wvoe' && /^Form 1005 read by its boxes/.test(dT.note) && !dT.mark, dT && dT.type + ' | ' + dT.note);
+  ok('Income Calculator reader: the employer, pay, period, hours, dates and each year\'s earnings from the boxes', fv(dT, 'employer') === 'Sample Academy Charter School' && fv(dT, 'rate') === 62400 && fv(dT, 'freq') === 'Annually' && fv(dT, 'hours') === 40 &&
+    /2019-06-01/.test(fv(dT, 'hireDate')) && /2026-11-20/.test(fv(dT, 'ytdThru')) && fv(dT, 'base', 'y1') === 56900 && fv(dT, 'base', 'y2') === 61200 && fv(dT, 'base', 'y3') === 59800 && fv(dT, 'ot', 'y1') === 1250 && fv(dT, 'ot', 'y3') === 1300,
+    dT && dT.fields.map((f) => f.slot + (f.col ? '[' + f.col + ']' : '') + '=' + f.value).join(' '));
+  ok('Income Calculator reader: an unsigned, undated VOE is said on its card', dT && /signature box \(item 26\) looks blank/.test(dT.note) && /did not date/.test(dT.note), dT && dT.note);
+  ok('Income Calculator reader: the signed, flattened copy reads the same', fv(dS, 'rate') === 62400 && fv(dS, 'base', 'y1') === 56900 && fv(dS, 'hours') === 40 && !/looks blank/.test(dS.note), dS && dS.note);
+  G('AUTO_APPLY = ' + keepAuto); IDOCS.length = n0; G('renderDocs')(); }
 const page = text(doc().body);
 ok('still nothing of the employer\'s answers on the printed request', !/Teacher|62,400|HR Manager/.test(page), '');
 

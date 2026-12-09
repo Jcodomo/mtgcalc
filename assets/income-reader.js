@@ -2,6 +2,17 @@
    reader there and run the tool again. Loaded on the Loan Suite pages, whose Documents reader uses it (window.MTIncomeReader). */
 (function () {
 /* ---------- number / line helpers ---------- */
+/* 57.51: a document that says on its face it is not the employer's own - a draft for the employer to review or sign, a projected
+   or mock-up paystub - is read, but it verifies nothing: the first words on it that say so ('' when unmarked) */
+const DOC_MARKS = [/\bNOT\s+AN?\s+ACTUAL\s+PAY\s*STUB\b/i, /\bNOT\s+(?:AN?\s+)?EMPLOYER[\s\u00ad\-\u2013\u2014]+ISSUED(?:\s+ORIGINAL)?\b/i,
+  /\bDRAFT\b[\s\u00ad\-\u2013\u2014:]{0,4}(?:FOR\s+EMPLOYER\s+(?:REVIEW|SIGNATURE)(?:\s*\/\s*SIGNATURE)?|EMPLOYER\s+TO\s+(?:VERIFY|SIGN)(?:\s*\/\s*SIGN)?|COPY|ONLY)\b/,
+  /\b(?:PROJECTED\s+)?PAY\s*STUB\s+MOCK[\s\-]?UP\b/i, /\bPROJECTED\s+(?:PAY\s*STUB|PAY\s*STATEMENT|EARNINGS\s+STATEMENT|SAMPLE)\b/i,
+  /\bFOR\s+EMPLOYER\s+REVIEW\b/i, /\bSAMPLE\s*[\-\u2013\u2014]\s*NOT\b/];
+function docMark(text){
+  const t = String(text||''); let b = null; for (const re of DOC_MARKS){ const m = t.match(re); if (m && (!b || m.index < b.index)) b = m; }
+  if (b) return b[0].replace(/\s*\u00ad\s*|\s+[\-\u2013\u2014]\s*|\s*[\u2013\u2014]\s+/g,' - ').replace(/\s+/g,' ').trim();
+  return '';
+}
 const MONEY_RE = /\(?-?\$?\s?\d[\d,]*(?:\.\d{1,2})?\)?/g;
 /* form lines start with their line number ("12 Depletion ... 0") — drop it before reading amounts */
 const stripLineNo = l => l.replace(/^\s*\d{1,3}[a-z]?\s+(?=[A-Za-z(])/,'').replace(/\.{2,}/g,' ');
@@ -358,7 +369,7 @@ function extractFields(type, text){
               src:(basis?basisLine:period?periodLine:boxLine).line, yearScoped:false, isText:true, apply:true});
     const hrs = text.match(/(?:avg\.?|average)\s*(?:hrs?\.?|hours?)\s*(?:worked\s*)?(?:\/|per)?\s*pay\s*period[\s:\-|]*([\d,.]+)/i)
              || text.match(/average\s*hours?\s*(?:worked\s*)?per\s*(?:pay\s*period)\s*[:\-]?\s*([\d,.]+)/i);
-    const hrsWk = text.match(/average\s*hours?\s*(?:worked\s*)?per\s*week\s*[:\-]?\s*([\d,.]+)/i);
+    const hrsWk = text.match(/average\s*hours?\s*(?:worked\s*)?per\s*week\s*[:\-]?\s*([\d,.]+)(?!\w)/i);   /* 57.51: not the "12" of "12B." under item 15 */
     if (hrsWk){
       F.push({slot:'hours', label:'Average hours per week', value:toNum(hrsWk[1]),
               src:hrsWk[0].replace(/\s+/g,' ').trim(), yearScoped:false, apply:true});
@@ -453,10 +464,14 @@ function extractFields(type, text){
 
     /* --- labelled fallback when no year table was found ------------------ */
     if (!yrRows.length && !typeRows){
-      push('base', 'Base pay (year-to-date)',  amountFor(L,/base\s*(pay|salary|earnings)/i));
-      push('ot',   'Overtime (year-to-date)',  amountFor(L,/overtime/i));
-      push('comm', 'Commission (year-to-date)',amountFor(L,/commission/i));
-      push('bonus','Bonus (year-to-date)',     amountFor(L,/bonus/i));
+      /* 57.51: only an amount written as money - a $, cents or thousands commas - so a form's item numbers ("14. If Overtime or
+         Bonus ...", "18. Date of ...") are never read as pay */
+      const asMoney = (h) => { if (!h) return null; const i = L.indexOf(h.src), s = h.src + '\n' + (i >= 0 && L[i+1] ? L[i+1] : '');
+        return (s.match(/\$[ \t]?\d[\d,]*(?:\.\d{1,2})?|\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+\.\d{2}/g) || []).some(tk => Math.abs(toNum(tk) - h.value) < 0.01) ? h : null; };
+      push('base', 'Base pay (year-to-date)',  asMoney(amountFor(L,/base\s*(pay|salary|earnings)/i)));
+      push('ot',   'Overtime (year-to-date)',  asMoney(amountFor(L,/overtime/i)));
+      push('comm', 'Commission (year-to-date)',asMoney(amountFor(L,/commission/i)));
+      push('bonus','Bonus (year-to-date)',     asMoney(amountFor(L,/bonus/i)));
     }
   }
   else if (type==='paystub'){
@@ -493,6 +508,42 @@ function extractFields(type, text){
     earn(/\b(overtime|over time|o\.?t\.?)\b/i,      'ot',    'Overtime');
     earn(/\bcommission/i,                            'comm',  'Commission');
     earn(/\bbonus/i,                                 'bonus', 'Bonus');
+    /* 57.51: a stub that prints its year to date as a table of its own ("YTD Hours and Earnings" under "Current Hours and Earnings",
+       as some payroll services print it): each pay type's year to date is its row in that table - the last figure of the row's own run of numbers, so a
+       block printed beside it on the same line (benefits, taxes) is not part of it - and holiday, vacation, personal, sick and other
+       paid time off are base pay, added to the regular row. The current table's rows are not a year to date. */
+    const ytdH = findLine(L, /^\W*(?:ytd|year[\s\-]*to[\s\-]*date)\b[^\d$]{0,30}\bearnings\b/i); let ytdGross = null;
+    if (ytdH){
+      const own = (l) => { const m = /^\W*([A-Za-z][A-Za-z .\/&'()\-]*?)((?:\s+\(?-?\$?[\d,]+(?:\.\d{1,4})?\)?)+)(?=\s+[A-Za-z]|\s*$)/.exec(l); return m ? {lab:m[1].trim(), v:m[2].trim().split(/\s+/).map(toNum)} : null; };
+      const KIND = [[/^(?:regular|reg\b|base|salary|holiday|vacation|pto\b|paid\s*time|personal|sick|bereavement|jury|floating)/i,'base'], [/^(?:over\s*time|o\.?t\.?\b)/i,'ot'], [/^commission/i,'comm'], [/^bonus/i,'bonus']];
+      const got = {}; let gross = 0;
+      for (let i = ytdH.idx + 1; i < Math.min(L.length, ytdH.idx + 18); i++){
+        if (/^\W*(?:taxes|deductions|time\s*off|direct\s*deposit|net\s*pay|current\b)/i.test(L[i])) break;
+        const r = own(L[i]); if (!r || !r.v.length) continue;
+        const y = r.v[r.v.length-1]; if (!(y > 0)) continue;
+        if (/\bgross\s*(?:pay|earnings)\b/i.test(r.lab) && !/taxable/i.test(r.lab)) { if (!gross) { gross = y; ytdGross = {value:y, src:L[i]}; } continue; }
+        if (/\b(?:gross|total|taxable|net)\b/i.test(r.lab)) continue;
+        const k = (KIND.find(([re])=>re.test(r.lab))||[])[1]; if (!k) continue;
+        const g = got[k] = got[k] || {v:0, lab:[], src:[]}; g.v = Math.round((g.v + y)*100)/100; g.lab.push(r.lab); g.src.push(L[i]);
+      }
+      if (got.base){
+        for (let q = F.length - 1; q >= 0; q--) if (/^(base|ot|comm|bonus|rate|hours)$/.test(F[q].slot) && L.indexOf(F[q].src) >= 0 && L.indexOf(F[q].src) < ytdH.idx) F.splice(q, 1);
+        const sum = Object.keys(got).reduce((s, k) => s + got[k].v, 0), off = gross > 0 && Math.abs(sum - gross) > 1.01;
+        const NM = {base:'Base pay', ot:'Overtime', comm:'Commission', bonus:'Bonus'};
+        Object.keys(got).forEach(k => F.push({slot:k, label:(k==='base' && got.base.lab.length > 1 ? 'Base pay - ' + got.base.lab.join(' + ') : NM[k]) + ' (YTD table)' + (off ? ' - check: the pay types add up to ' + sum.toFixed(2) + ', the YTD gross pay is ' + gross.toFixed(2) : ''),
+          value:got[k].v, src:got[k].src.join(' | '), yearScoped:true, apply:true}));
+      }
+    }
+    /* 57.51: a rate printed with its own period ("Pay Rate: $80,000.00 Annual", "Rate: $23.50 / hour") - the rate and its basis */
+    if (!F.some(x=>x.slot==='rate')){
+      const prm = text.match(/\b(?:pay\s*rate|rate\s*of\s*pay|base\s*(?:pay\s*)?rate|annual\s*salary|salary)[ \t]*[:\-]?[ \t]*\$?[ \t]?(\d[\d,]*(?:\.\d{1,4})?)[ \t]*(?:\/[ \t]*|per[ \t]+|an?[ \t]+)?(annual(?:ly)?|annum|year(?:ly)?|yr|hour(?:ly)?|hr|bi-?\s?week(?:ly)?|semi-?\s?month(?:ly)?|week(?:ly)?|month(?:ly)?)\b/i);
+      const RQ = [[/^(?:annual(?:ly)?|annum|year(?:ly)?|yr)$/i,'Annually'], [/^(?:hour(?:ly)?|hr)$/i,'Hourly'], [/^bi-?week(?:ly)?$/i,'Bi-Weekly'], [/^semi-?month(?:ly)?$/i,'Semi-Monthly'], [/^week(?:ly)?$/i,'Weekly'], [/^month(?:ly)?$/i,'Monthly']];
+      const fq = prm && (RQ.find(([re])=>re.test(prm[2].replace(/\s+/g,'')))||[])[1];
+      if (fq && toNum(prm[1]) > 0){
+        F.push({slot:'rate', label:'Pay rate (' + fq.toLowerCase() + ')', value:toNum(prm[1]), src:prm[0].replace(/\s+/g,' ').trim(), yearScoped:false, apply:true});
+        F.push({slot:'freq', label:'Pay frequency (rate basis)', value:fq, src:prm[0].replace(/\s+/g,' ').trim(), yearScoped:false, isText:true, apply:true});
+      }
+    }
     /* 57.34: the period end, read the way OCR spells the label ("Peri0d", "Petiod", "Pay. Period", "Period-End"); when the pay period's
        range is there but its end could not be read, it is left blank - not the start of the period, nor the pay date */
     const PER = 'p[ec][rt][il1|][o0]d', perLine = findLine(L, new RegExp('pay\\W{0,2}' + PER, 'i')) || findLine(L, new RegExp('[a-z]{2,3}\\W{0,2}' + PER + '\\W{0,3}\\d', 'i'));   /* 57.34: "Ray Period: 03/12" */
@@ -501,15 +552,19 @@ function extractFields(type, text){
       || (perLine ? dateFor(L.slice(perLine.idx), new RegExp(PER, 'i')) : null)
       || ((perLine && datesOn(perLine.line).length) || findLine(L, new RegExp(PER + '\\s*-?\\s*end', 'i')) ? null : dateFor(L,/ending|end\s*date|check\s*date|pay\s*date/i)), false);   /* 57.34: a "Period End" OCR could not read is not the check date */
     push('hireDate','Hire / original date', dateFor(L,/hire\s*date|date of hire|orig(?:inal)?\s*hire/i), false);
-    const emp = L.slice(0,4).find(l=> /^[A-Za-z][A-Za-z0-9&.,'\- ]{4,58}$/.test(l)
+    /* 57.51: a banner over the employer ("PROJECTED PAYSTUB MOCKUP", "NOT AN ACTUAL PAYSTUB") is passed over, and a check date or
+       pay period printed beside the employer's name is not part of it */
+    const BANNER = /\b(?:pay\s*stubs?|paystubs?|mock[\s\-]?up|projected|projection|draft|specimen)\b|\bnot\s+an?\s+actual\b|\bsample\s*[\-\u2013\u2014]\s*not\b/i, heads = [];
+    for (const l of L){ if (heads.length >= 4) break; const h = l.split(/\s+(?=(?:projected\s+|estimated\s+)?(?:check|pay|deposit|advice)\s*(?:date|period)\b)/i)[0].trim(); if (!h || BANNER.test(h)) continue; heads.push(h); }
+    const emp = heads.find(l=> /^[A-Za-z][A-Za-z0-9&.,'\- ]{4,58}$/.test(l)
                  && !/statement|earnings|payroll|advice|employee|period/i.test(l));
     if (emp) F.push({slot:'employer', label:'Employer name', value:emp, src:emp,
                      yearScoped:false, isText:true, apply:false});
     const who = text.match(/employee(?:\s*name)?\s*[:\-]\s*([A-Za-z][A-Za-z.'\- ]{2,40})/i);
     if (who) F.push({slot:'_borrower', label:'Borrower name (file header)', value:who[1].split(/\s{2,}|\s+(?=(?:employee|emp\.?|id|ssn|social|pay|period|date|dept|department|address|file|check|location)\b)/i)[0].trim(),
                      src:who[0].trim(), yearScoped:false, isText:true, apply:false});
-    const g = amountFor(L, /(gross|total)\s*(pay|earnings)/i);
-    if (g) F.push({slot:'_grossYTD', label:'Gross pay (reference only)', value:g.value, src:g.src,
+    const g = ytdGross || amountFor(L, /(gross|total)\s*(pay|earnings)/i);   /* 57.51: the YTD table's gross pay, not this period's */
+    if (g) F.push({slot:'_grossYTD', label:'Gross pay' + (ytdGross ? ' - YTD table' : '') + ' (reference only)', value:g.value, src:g.src,
                    yearScoped:false, apply:false, readonly:true});
   }
   else if (type==='w2'){
@@ -995,5 +1050,5 @@ function ausToLoan(){
   toast('AUS loan figures copied into Loan Setup — check the down payment and rate');
 }
 
-window.MTIncomeReader = {classify: classify, extractFields: extractFields, lines: lines, ocrFix: ocrFix, from: 'income-calculator.html 57.32'};
+window.MTIncomeReader = {classify: classify, extractFields: extractFields, lines: lines, ocrFix: ocrFix, docMark: docMark, from: 'income-calculator.html 57.32'};
 })();

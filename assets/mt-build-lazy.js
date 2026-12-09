@@ -7,7 +7,7 @@
   'use strict';
   if (window.MTBuild) return;
   /* 57.19: inlined (the standalone page has no script address) it loads from assets/, where the builder lives */
-  var SRC = (document.currentScript && document.currentScript.src ? document.currentScript.src.replace(/mt-build-lazy\.js[^]*$/, '') : 'assets/') + 'doc-builder.js?v=57.50';
+  var SRC = (document.currentScript && document.currentScript.src ? document.currentScript.src.replace(/mt-build-lazy\.js[^]*$/, '') : 'assets/') + 'doc-builder.js?v=57.51';
   var ORDER = [['addendum', 'Addendum'], ['lease', 'Lease agreement'], ['estimate', 'Contractor estimate'], ['pl', 'Profit and loss'], ['schc', 'Schedule C analysis'], ['pay', 'Pay statement'], ['gift', 'Gift letter'], ['le', 'Loan Estimate draft'], ['commit', 'Commitment letter'], ['lox', 'Letter of explanation'], ['cpa', 'CPA / tax preparer letter'], ['voe', 'VOE request'], ['mi', 'MI & renovation fees']];
   var loading = null, stub;
   function load() {
@@ -24,6 +24,8 @@
   function open(type, opts) { return load().then(function (M) { return M.open(type, opts); }, function (e) { alert(e.message); }); }
   stub = window.MTBuild = {
     __lazy: true, open: open, close: function () {},
+    /* 57.51: the Income Calculator's reader reads a Form 1005 by its boxes with the builder's reader */
+    readVoe: function (f) { return load().then(function (M) { return M.readVoe ? M.readVoe(f) : null; }); },
     /* search lists every document type without loading the builder */
     catalog: function () { return ORDER.map(function (o) { return {type: o[0], label: o[1], styles: []}; }); }
   };

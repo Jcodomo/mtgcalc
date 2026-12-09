@@ -187,6 +187,26 @@ ok('employer letter: the employer, its street, city and phone from the letterhea
 ok('employer letter: the employee, the salary and the hire date', R.appName === 'Mary Sample' && J && J.freq === 'Annually' && J.rate === 72000 && J.hireDate === '2026-08-24', J && JSON.stringify([R.appName, J.freq, J.rate, J.hireDate]));
 ok('employer letter: the position is the job title (57.48)', J && J.jobTitle === 'Teacher', J && J.jobTitle);
 ok('employer letter: under 2 years on the job, base pay only ($6,000.00 a month)', /Qualifying income: \$6,000\.00 a month/.test(chk()) && /On the job under 2 years/.test(chk()), chk().slice(0, 220));
+ok('employer letter: the income check says it is from the letter (57.51)', /\(from the letter employer-letter\.pdf\)/.test(chk()), chk().slice(0, 160));
+form().querySelector('[data-a="voeChkClear"]').click(); await sleep(500);
+await fresh();
+
+// 5. (57.51) a draft of a letter for the employer to sign, with a raise two weeks before it is dated: read, but marked as verifying
+//    nothing; the status, previous salary and the raise go to the job's notes, and the raise's timing is flagged
+const DL = ['DRAFT - FOR EMPLOYER REVIEW / SIGNATURE', 'SAMPLE ACADEMY CHARTER SCHOOL', 'Human Resources Department', '100 Sample Blvd', 'Sampletown, NY 11000', 'Phone: (555) 010-0300', 'Date: December 8, 2026',
+  'RE: Employment Verification for Mary Sample', 'To Whom It May Concern,', 'This letter serves as verification of employment and current salary for Mary Sample, who is', 'currently employed by Sample Academy Charter School.',
+  'According to our employment records, the following information is accurate:', 'Employee Name: Mary Sample', 'Position/Title: Teacher', 'Employment Status: Full-Time, Permanent', 'Original Hire Date: August 24, 2026',
+  'Current Annual Salary: $80,000.00', 'Salary Increase Effective Date: November 24, 2026', 'Previous Annual Salary: $72,000.00',
+  'Effective November 24, 2026, Ms. Sample\'s annual salary increased from $72,000.00 to', '$80,000.00. As of the date of this letter, Ms. Sample remains actively employed.', 'Sincerely,', 'Pat Sample', 'HR / Business Manager',
+  'Sample Academy Charter School', 'Phone: (555) 010-0300', 'DRAFT - FOR EMPLOYER REVIEW AND SIGNATURE. NOT AN EMPLOYER-ISSUED ORIGINAL.'];
+st = await drop(pdf([{ items: DL.map((s, i) => ({ s, x: 72, y: 60 + i * 16, sz: i === 1 ? 12 : 10 })) }], 'draft-letter.pdf'));
+R = D().reqs[0]; J = R.chk && R.chk.job;
+ok('draft letter: read as before - the employer, the employee and the new salary', R.empName === 'Sample Academy Charter School' && R.appName === 'Mary Sample' && J && J.freq === 'Annually' && J.rate === 80000 && J.hireDate === '2026-08-24', J && JSON.stringify([R.empName, R.appName, J.freq, J.rate, J.hireDate]) + ' | ' + st);
+ok('draft letter: marked with the first words on it that say so, in the status, on the check and on the form', /draft-letter\.pdf is marked "DRAFT - FOR EMPLOYER REVIEW \/ SIGNATURE" - the employer did not issue it, so it verifies nothing/.test(st) && R.chk.mark === 'DRAFT - FOR EMPLOYER REVIEW / SIGNATURE' &&
+  chk().indexOf('Marked "DRAFT - FOR EMPLOYER REVIEW / SIGNATURE" - not issued by the employer: this is what it says, not a verification') >= 0, (R.chk.mark || '') + ' | ' + chk().slice(0, 200));
+ok('draft letter: the status, previous salary and the raise are in the job\'s notes', J && /^Marked "DRAFT - FOR EMPLOYER REVIEW \/ SIGNATURE" - not issued by the employer\n/.test(J.notes) && /Employment status: Full-Time, Permanent/.test(J.notes) && /Previous salary: \$72,000\.00/.test(J.notes) && /Salary increase effective: November 24, 2026/.test(J.notes), J && J.notes);
+ok('draft letter: a raise 14 days before the letter is flagged', /the salary in the letter took effect on November 24, 2026, 14 days before the letter is dated/.test(st), st);
+ok('draft letter: nothing of it is printed on the request', !/80,000|72,000|Teacher/.test(text(doc().body)), '');
 
 if (SS && keepS) Object.assign(SS, keepS);
 localStorage.removeItem('mt.builder.v1');

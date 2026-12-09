@@ -2630,7 +2630,7 @@
      and 2 (and 7 and 8) share their lines. A completed VOE also gives its pay and earnings, worked out the way the Income
      Calculator does it, only to check the income - they are never printed on the request. An Income Calculator worksheet (its
      saved .json file, its Excel export, a PDF or a screenshot of it) gives one form per job and the same check, with the DTI. */
-  var VOE_ASSET_V = '57.46', voeAssetP = {}, voeLenderWait = null;
+  var VOE_ASSET_V = '57.51', voeAssetP = {}, voeLenderWait = null;
   function voeAsset(name, ok) {
     if (ok()) return Promise.resolve(true);
     if (!voeAssetP[name]) voeAssetP[name] = new Promise(function (res) {
@@ -3059,22 +3059,32 @@
       return out.join('\n');
     }).join('\n');
   }
+  /* 57.51: a line that is a person's name, not a label or an amount printed near it */
+  function voeIsName(s) { s = String(s || ''); return !/[:\d$@]/.test(s) && !/\b(?:pay|net|gross|usd|amount|total|estimated|deposit|employee|department|dept|title|date|period|earnings|statement|check|rate|status|tax|withholding|hours|description)\b/i.test(s) && VOE_PERSON.test(voeName(s)); }
+  function voeDate2(s) { var d = voeDay(s); if (d) return d; var x = Date.parse(String(s || '').replace(/\./g, '')); return isNaN(x) ? null : new Date(x); }
   function voePaystub(text, T) {
     var F = [], L = [];
     try { F = T.IR.extractFields('paystub', text) || []; L = T.IR.lines(T.IR.ocrFix(text)).map(function (l) { return String(l).trim(); }); } catch (e) { return null; }
-    var val = function (slot) { var f = F.filter(function (x) { return x.slot === slot; })[0]; return f ? f.value : ''; }, src = function (slot) { var f = F.filter(function (x) { return x.slot === slot; })[0]; return f ? String(f.src || '') : ''; };
+    var val = function (slot) { var f = F.filter(function (x) { return x.slot === slot; })[0]; return f ? f.value : ''; }, src = function (slot) { var f = F.filter(function (x) { return x.slot === slot; })[0]; return f ? String(f.src || '') : ''; }, lab = function (slot) { var f = F.filter(function (x) { return x.slot === slot; })[0]; return f ? String(f.label || '') : ''; };
     var warn = [], req = {}, used = {};
     /* the employer's block: its name at the top, then its street and city lines */
-    var emp = String(val('employer') || '').trim(), ei = emp ? L.indexOf(emp) : -1;
-    if (emp) { req.empName = emp; used[ei] = 1; var blk = L.slice(ei + 1, ei + 5), ci = -1; for (var k = 0; k < blk.length; k++) if (VOE_CITY.test(blk[k])) { ci = k; break; }
-      if (ci >= 0) { var ea = voeAddr(blk.slice(0, ci + 1)); req.empAddr1 = ea.street || ''; req.empAddr2 = ea.city || ''; if (ea.phone) req.empPhone = ea.phone; for (k = 0; k <= ci; k++) used[ei + 1 + k] = 1; } }
+    var emp = String(val('employer') || '').trim(), ei = -1;
+    for (var q0 = 0; emp && q0 < L.length; q0++) if (L[q0] === emp || L[q0].indexOf(emp + ' ') === 0) { ei = q0; break; }
+    /* 57.51: label lines between the employer and its address (a check date, "DBA: ...", a pay period) are passed over, and a pay
+       rate or a date printed beside the address on its line is cut off */
+    var CUT = /\s+(?=(?:pay\s*rate|rate\s*of\s*pay|(?:projected\s+|estimated\s+)?(?:check|pay|deposit|advice)\s*(?:date|period)|employee\s*(?:id|no\.?|number)|department)\b)/i;
+    if (emp) req.empName = emp;
+    if (emp && ei >= 0) { used[ei] = 1; var blk = [], ci = -1;
+      for (var k = ei + 1; k < Math.min(L.length, ei + 7) && blk.length < 4; k++) { var bl = L[k].split(CUT)[0].trim(); if (!bl || /^(?!(?:phone|tel|ph|fax)\b)[A-Za-z][A-Za-z .\/#]{1,30}:/i.test(bl)) continue; blk.push({s: bl, li: k}); if (VOE_CITY.test(bl)) { ci = blk.length - 1; break; } }
+      if (ci >= 0) { var ea = voeAddr(blk.slice(0, ci + 1).map(function (b) { return b.s; })); req.empAddr1 = ea.street || ''; req.empAddr2 = ea.city || ''; if (ea.phone) req.empPhone = ea.phone; blk.slice(0, ci + 1).forEach(function (b) { used[b.li] = 1; }); } }
     /* the employee: the "Employee name" label, or a name over a street and city line that is not the employer's */
     var who = voeName(val('_borrower')), wk = voeKey(who), ek = voeKey(emp), addr = null;
     for (var i = 2; i < L.length; i++) {
       if (used[i] || !VOE_CITY.test(L[i])) continue;
       var st = /^(\d|P\.?\s?O\.?\s+Box\b)/i.test(L[i - 1]) ? L[i - 1] : '', nmL = st ? L[i - 2] : L[i - 1], nm2 = voeName(String(nmL || '').replace(/^(?:employee(?:\s*name)?|name|pay\s*to(?:\s*the\s*order\s*of)?)\s*[:\-]?\s*/i, ''));
       var one = !st && L[i].match(/^(\d[^,]{2,60}),\s*(.+)$/);
-      if (one) { st = one[1]; nm2 = voeName(L[i - 1]); }
+      /* 57.51: the name may sit a line or two above the address, under the words printed beside it ("Employee ID: ...", "Estimated Net Pay") */
+      if (one) { st = one[1]; nm2 = voeName(L[i - 1]); for (var b = 1; b <= 3 && i - b >= 0; b++) if (!used[i - b] && voeIsName(L[i - b])) { nm2 = voeName(L[i - b]); break; } }
       if (!st || (ek && voeKey(nm2) === ek)) continue;
       if (wk ? (one ? [L[i - 1], L[i - 2]] : [L[i - 2], L[i - 3], L[i - 4]]).some(function (x) { return voeKey(x).indexOf(wk) >= 0; }) : VOE_PERSON.test(nm2)) { addr = {name: wk ? who : nm2, street: st, city: one ? one[2] : L[i]}; break; }
     }
@@ -3089,14 +3099,19 @@
     if (!freq) { var pl = L.filter(function (l) { return /p[ec][rt][il1|][o0]d/i.test(l) || /\b(?:from|begin|start)\b.*\b(?:to|thru|through|end)\b/i.test(l); });
       pl.some(function (l) { l = l.split(/\b(?:pay|check|deposit|advice)\s*date\b/i)[0]; var ds = (l.match(/\d{1,2}\s?[\/\-.]\s?\d{1,2}\s?[\/\-.]\s?\d{2,4}/g) || []).map(voeDay).filter(Boolean); if (ds.length < 2) return false;
         var n = Math.round((ds[1] - ds[0]) / 86400000) + 1; freq = n >= 6 && n <= 8 ? 'Weekly' : n >= 13 && n <= 14 ? 'Bi-Weekly' : n >= 15 && n <= 16 ? 'Semi-Monthly' : n >= 28 && n <= 31 ? 'Monthly' : ''; return !!freq; }); }
-    var rate = +val('rate') || 0, hrs = +val('hours') || 0;
-    if (rate > 0 && rate < 300) { j.freq = 'Hourly'; j.rate = rate; if (hrs > 0 && freq) j.hours = Math.round(hrs / VOE_WEEKS[freq] * 100) / 100; else warn.push('the hours a week were not read from the paystub - type them in the Income Calculator to compare the pay rate'); }
-    else if (freq) { var nums = (src('base').match(/\d{1,3}(?:,\d{3})+(?:\.\d{2})?|\d+\.\d{2}/g) || []).map(N); var per = rate || (nums.length >= 2 ? nums[nums.length - 2] : 0); if (per > 0) { j.freq = freq; j.rate = per; } }
+    var rate = +val('rate') || 0, hrs = +val('hours') || 0, rf = String(val('freq') || ''), ytab = /\(YTD table\)/.test(lab('base'));
+    if (rf && rf !== 'Hourly' && rate > 0) { j.freq = rf; j.rate = rate; }   /* 57.51: a rate printed with its period ("Pay Rate: $80,000.00 Annual") */
+    else if (rate > 0 && (rate < 300 || rf === 'Hourly')) { j.freq = 'Hourly'; j.rate = rate; if (hrs > 0 && freq) j.hours = Math.round(hrs / VOE_WEEKS[freq] * 100) / 100; else warn.push('the hours a week were not read from the paystub - type them in the Income Calculator to compare the pay rate'); }
+    else if (freq && !ytab) { var nums = (src('base').match(/\d{1,3}(?:,\d{3})+(?:\.\d{2})?|\d+\.\d{2}/g) || []).map(N); var per = rate || (nums.length >= 2 ? nums[nums.length - 2] : 0); if (per > 0) { j.freq = freq; j.rate = per; } }
     if (j.hours > 80) j.hours = 0;
     if (!j.y1.base && !j.rate) return {req: req, job: null, warn: warn};
     if (!j.ytdThru) warn.push('no pay period end date was read from the paystub - type it in the Income Calculator to average the year to date');
     if (!j.hireDate) warn.push('the paystub shows no hire date - the check treats the job as 2 years or more');
-    if (!freq && j.freq !== 'Hourly') warn.push('the pay frequency was not read from the paystub - the year to date is used without a pay rate');
+    if (!freq && j.freq !== 'Hourly' && !rf) warn.push('the pay frequency was not read from the paystub - the year to date is used without a pay rate');
+    /* 57.51: the job title, and a check date still to come */
+    var bt = text.match(/\b(?:business\s*title|job\s*title|position)\s*[:\-]\s*([A-Za-z][A-Za-z &\/\-]{1,40}?)[ \t]*(?=\n|$|\s(?:employee|department|dept|pay|check|id)\b)/i); if (bt) j.jobTitle = bt[1].trim();
+    var cdm = text.match(/\b(?:check|pay|deposit|advice)\s*date\s*[:\-]?\s*(\d{1,2}\s?\/\s?\d{1,2}\s?\/\s?\d{2,4})/i), cdd = cdm && voeDay(cdm[1]), t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    if (cdd && cdd > t0) warn.push('the check date on the paystub (' + cdm[1].replace(/\s/g, '') + ') is after today - it has not been paid yet');
     return {req: req, job: j, warn: warn, freq: freq};
   }
   /* 57.47: names and addresses printed in capitals, as people write them (state codes and numbers kept) */
@@ -3172,6 +3187,15 @@
     if (e) o.empName = e;
     lines.some(function (l) { var m = l.match(/^[\W_]*(?:Position(?:\s*\/\s*Title)?|Job\s*Title|Title)\s*[:\-]\s*([A-Za-z].{1,60})$/i); if (m) { o.title = m[1].replace(/\s+(?:Salary|Annual|Hire|Start|Status)\b.*$/i, '').trim(); return true; } return false; });
     if (!o.title) { var tm = flat.match(/\bemployed\b[^.]{0,120}?\bas\s+(?:an?\s+)?([A-Z][A-Za-z&\/\- ]{2,40}?)(?=\s+(?:since|from|beginning|starting|on|at|with)\b|[.,;])/); if (tm) o.title = tm[1].trim(); }
+    /* 57.51: what else the letter says - the employment status, the salary before a raise and when the raise took effect - for the
+       job's notes, and the letter's own date */
+    var DT = '([A-Z][a-z]{2,8}\\.?\\s+\\d{1,2},?\\s+\\d{4}|\\d{1,2}\\/\\d{1,2}\\/\\d{2,4})', nt = [];
+    lines.some(function (l) { var m = l.match(/Employment\s*Status\s*[:\-]\s*([A-Za-z][^:]{2,40})$/i); if (m) { nt.push('Employment status: ' + m[1].trim()); return true; } return false; });
+    var pv = flat.match(/Previous\s*(?:Annual\s*)?(?:Salary|Pay|Rate|Wage)s?\s*[:\-]\s*(\$\s?[\d,]+(?:\.\d{2})?)/i); if (pv) nt.push('Previous salary: ' + pv[1].replace(/\s/g, ''));
+    var ic = flat.match(new RegExp('(?:Salary|Pay|Rate|Wage)\\s*(?:Increase|Change|Raise)\\s*(?:Effective\\s*)?Date\\s*[:\\-]\\s*' + DT, 'i')) || flat.match(new RegExp('\\bEffective\\s+' + DT + '[^.]{0,120}?\\b(?:increased|raised|rose)\\b', 'i')) || flat.match(new RegExp('\\b(?:increased|raised|rose)\\b[^.]{0,120}?\\beffective\\s+' + DT, 'i'));
+    if (ic) { o.incDate = ic[1]; nt.push('Salary increase effective: ' + ic[1]); }
+    lines.some(function (l) { var m = l.match(new RegExp('^\\W*Date\\s*:\\s*' + DT, 'i')); if (m) { o.date = m[1]; return true; } return false; });
+    if (nt.length) o.notes = nt.join('\n');
     return o;
   }
   function voeKey(s) { return String(s || '').toLowerCase().replace(/\b(the|llc|l\.l\.c|inc|incorporated|corp|corporation|co|company|ltd|lp|llp|pc|pllc)\b/g, '').replace(/[^a-z0-9]+/g, ''); }
@@ -3205,6 +3229,11 @@
       var reader = isX ? xlsxText(f).then(function (t) { return {pages: [], text: t, how: 'xlsx'}; }) : needDocCenter().then(function (M) { return M && M.readWords ? M.readWords(f) : readText(f).then(function (t) { return {pages: [], text: t, how: 'text'}; }); });
       return reader.then(function (rd) {
         var text = String(rd.text || '');
+        /* 57.51: a document marked as not the employer's own (a draft for the employer to sign, a projected paystub) is read, but it
+           verifies nothing - said in the status, on the income check, and in the job's notes */
+        var dmk = T.IR && T.IR.docMark ? T.IR.docMark(text) : '';
+        if (dmk) warn.push(esc(nm) + ' is marked "' + esc(dmk) + '" - the employer did not issue it, so it verifies nothing; the income check shows only what it says');
+        var stamp = function (c) { if (!dmk || !c) return; c.mark = dmk; if (c.job) c.job.notes = ['Marked "' + dmk + '" - not issued by the employer', c.job.notes].filter(Boolean).join('\n'); };
         if (/Employment\s*Record\s*#?\s*\d|Wage\s*Earner\s*Income\s*Calculator|Income\s*Calculation\s*Summary/i.test(text) || (/Borrower\s*Name\s*:/i.test(text) && /Amount\s*Used|Borrower['’]?s\s*Income\s*:/i.test(text))) {
           var W = voeSheet(text, T, rd.pages), n = 0;
           W.jobs.forEach(function (x) { x.who = voeName(x.who); var r = voeRow(s, x.job.employer, x.who); if (!r) return; r.empName = x.job.employer; if (x.who) r.appName = x.who; r.chk = {src: 'worksheet', file: nm, job: voeCopyJob(x.job), used: x.used, emp: x.job.employer}; r.cmp = {src: 'worksheet', file: nm, job: voeCopyJob(x.job), used: x.used}; n++; });
@@ -3216,7 +3245,7 @@
           var PS = voePaystub(rd.pages && rd.pages.some(function (pg) { return pg.words && pg.words.length; }) ? voeRows(rd.pages) : text, T); if (!PS || !(PS.req.empName || PS.job)) { warn.push('nothing on the paystub ' + esc(nm) + ' could be read - try a clearer copy'); return; }
           var pr = voeRow(s, PS.req.empName || '', PS.req.appName); if (!pr) { warn.push('all 6 forms are in use - remove one first'); return; }
           var pb = [], pn = fill(pr, PS.req); if (pn) pb.push('employer and applicant (Part I)');
-          if (PS.job) { var pw = pr.chk && pr.chk.used != null ? {used: pr.chk.used, wsFile: pr.chk.wsFile || pr.chk.file} : {}; pr.chk = Object.assign({src: 'paystub', file: nm, job: voeCopyJob(PS.job), emp: PS.req.empName || pr.empName}, pw); pb.push('the pay and year to date (for the income check below, not printed)'); }
+          if (PS.job) { var pw = pr.chk && pr.chk.used != null ? {used: pr.chk.used, wsFile: pr.chk.wsFile || pr.chk.file} : {}; pr.chk = Object.assign({src: 'paystub', file: nm, job: voeCopyJob(PS.job), emp: PS.req.empName || pr.empName}, pw); stamp(pr.chk); pb.push('the pay and year to date (for the income check below, not printed)'); }
           PS.warn.forEach(function (w) { warn.push(w); }); got.push(nm + ': ' + (pb.join(', ') || 'nothing new')); return;
         }
         var ET = rd.pages && rd.pages.length ? voeEarnTab(rd.pages) : [];
@@ -3227,7 +3256,7 @@
           var ttl = function (x) { return [x.title, x.agency].filter(Boolean).join(' - '); };
           if (fill(er, {empName: e0.emp, appName: e0.app.appName, appAddr: e0.app.appAddr, appAddr2: e0.app.appAddr2})) eb.push('employer and applicant (Part I)');
           var ew = er.chk && er.chk.used != null ? {used: er.chk.used, wsFile: er.chk.wsFile || er.chk.file} : {};
-          er.chk = Object.assign({src: 'voe', file: nm, job: mk(e0), title: ttl(e0), emp: e0.emp, more: ET.slice(1).map(function (x) { return {job: mk(x), title: ttl(x)}; })}, ew);
+          er.chk = Object.assign({src: 'voe', file: nm, job: mk(e0), title: ttl(e0), emp: e0.emp, more: ET.slice(1).map(function (x) { return {job: mk(x), title: ttl(x)}; })}, ew); stamp(er.chk);
           eb.push(ET.length + ' job' + (ET.length === 1 ? '' : 's') + ' with each year\'s earnings (for the income check below, not printed)');
           ET.forEach(function (x) { x.warn.forEach(function (w) { if (warn.indexOf(w) < 0) warn.push(w); }); });
           got.push(nm + ': ' + eb.join(', ')); return;
@@ -3237,6 +3266,8 @@
           var J = voeJob(text, T, p2), LT = !P ? voeLetter(text) : null;
           var LTt = LT && LT.title; if (LT) delete LT.title; if (J && LTt && !J.job.jobTitle) J.job.jobTitle = LTt;
           if (LT && !LT.empName && !LT.appName) LT = null;
+          var LTx = LT ? {notes: LT.notes, inc: LT.incDate, date: LT.date} : null; if (LT) { delete LT.notes; delete LT.incDate; delete LT.date; }
+          if (J && LTx && LTx.notes) J.job.notes = [J.job.notes, LTx.notes].filter(Boolean).join('\n');
           if (!P && !J) { warn.push('nothing on ' + esc(nm) + ' looks like a VOE, a request or an income worksheet'); return; }
           var emp = (P && P.req.empName) || (LT && LT.empName) || (J && J.emp) || '', r = voeRow(s, emp, (P && P.req.appName) || (LT && LT.appName)); if (!r) { warn.push('all 6 forms are in use - remove one first'); return; }
           var bits = [];
@@ -3251,12 +3282,17 @@
           } else if (LT) { if (fill(r, LT)) bits.push('employer and employee (from the letter)'); }
           else if (J && J.emp && !String(r.empName || '').trim()) r.empName = J.emp;
           if (J) { var wsUsed = r.chk && r.chk.used != null ? {used: r.chk.used, wsFile: r.chk.wsFile || r.chk.file} : {};
-            r.chk = Object.assign({src: 'voe', file: nm, job: voeCopyJob(J.job), emp: emp}, wsUsed); bits.push('the employment and earnings (for the income check below, not printed)');
+            r.chk = Object.assign({src: 'voe', file: nm, job: voeCopyJob(J.job), emp: emp}, wsUsed); stamp(r.chk); if (LT && !P) r.chk.kind = 'letter'; bits.push('the employment and earnings (for the income check below, not printed)');
             if (!J.job.ytdThru && (J.job.y1.base || J.job.y1.ot)) warn.push('no year-to-date date was read - type it below to average the year to date');
             if (!J.job.hireDate) warn.push('no hire date was read - the check treats the job as 2 years or more');
             if (p2 && p2.other) warn.push('item 12A has Other (Specify) ticked - choose the pay period below');
             else if (J.job.rate && !J.freqRead) warn.push('the pay period box (item 12A) was not read - the rate is taken as ' + (J.job.freq === 'Hourly' ? 'hourly' : 'annual') + '; change it below if it is not'); }
           if (J && p2) { voeWarn2(p2, J.job, warn); if (J.job.notes) bits.push('what else it says - position, raises, remarks, Part IV - in the job\'s notes'); }
+          /* 57.51: a raise the letter says took effect only days before it was written, or after */
+          if (LTx && LTx.notes && J) bits.push('what else it says - status, previous salary, raise - in the job\'s notes');
+          if (LTx && LTx.inc) { var di = voeDate2(LTx.inc), dl = (LTx.date && voeDate2(LTx.date)) || new Date(); if (di && dl) { var dn = Math.round((dl - di) / 864e5);
+            if (dn < 0) warn.push('the salary in the letter takes effect on ' + esc(LTx.inc) + ', after the letter is dated - it is not being paid yet');
+            else if (dn <= 60) warn.push('the salary in the letter took effect on ' + esc(LTx.inc) + ', ' + dn + ' day' + (dn === 1 ? '' : 's') + ' before the letter is dated - a paystub at the new rate shows it is being paid'); } }
           got.push(nm + ': ' + (bits.join(', ') || 'nothing new'));
         });
       });
@@ -3264,6 +3300,33 @@
     return voeIncome().then(function (T) { return list.reduce(function (pr, f) { return pr.then(function () { return one(f, T); }); }, Promise.resolve()); }).then(function () {
       persist(); renderForm(); refresh(true);
       status(sid, (got.length ? 'Read ' + esc(got.join('; ')) + '. Check each against the document.' : 'Nothing was read from ' + esc(name) + '.') + (warn.length ? ' <b>Note:</b> ' + warn.join('; ') + '.' : ''), got.length ? (warn.length ? 'warn' : 'ok') : 'warn');
+    });
+  }
+  /* 57.51: a Form 1005 read by its boxes for the Income Calculator's document reader - the reading the VOE request makes, as the
+     calculator's fields, and what to look at (plain text); nothing is put on a request. null when no Part II is read. */
+  function readVoe(f) {
+    return Promise.all([voeIncome(), needDocCenter()]).then(function (a) {
+      var T = a[0], M = a[1]; if (!M || !M.readWords) return null;
+      return M.readWords(f).then(function (rd) {
+        var pages = rd.pages || [], p2 = pages.length ? voePart2(pages) : null; if (!p2) return null;
+        var p1 = voePart1(pages), P = p1 ? voeFromPart1(p1) : null;
+        return voeTick(f, rd, p2).then(function () {
+          var J = voeJob(String(rd.text || ''), T, p2); if (!J) return null;
+          var j = J.job, warn = [], F = [], src = 'Form 1005, read by its boxes', NM = {base: 'base pay', ot: 'overtime', comm: 'commissions', bonus: 'bonus', other: 'other'};
+          voeWarn2(p2, j, warn);
+          var emp = (P && P.req.empName) || J.emp || '', who = P && P.req.appName;
+          if (emp) F.push({slot: 'employer', label: 'Employer name (item 1)', value: emp, src: src, yearScoped: false, isText: true, apply: true});
+          if (who) F.push({slot: '_borrower', label: 'Borrower name (item 7)', value: who, src: src, yearScoped: false, isText: true, apply: true});
+          if (j.rate) { F.push({slot: 'rate', label: 'Current gross base pay (item 12A)', value: j.rate, src: src, yearScoped: false, apply: true});
+            F.push({slot: 'freq', label: J.freqRead ? 'Pay period (item 12A)' : 'Pay period - item 12A\'s box was not read; taken from the amount', value: j.freq, src: src, yearScoped: false, isText: true, apply: true}); }
+          if (j.hours) F.push({slot: 'hours', label: 'Average hours per week (item 15)', value: j.hours, src: src, yearScoped: false, apply: true});
+          if (j.hireDate) F.push({slot: 'hireDate', label: 'Date of employment (item 9)', value: j.hireDate, src: src, yearScoped: false, isDate: true, apply: true});
+          if (j.ytdThru) F.push({slot: 'ytdThru', label: 'Year to date thru (item 12B)', value: j.ytdThru, src: src, yearScoped: false, isDate: true, apply: true});
+          ['y1', 'y2', 'y3'].forEach(function (c, ci) { Object.keys(NM).forEach(function (k) { var v = +((j[c] || {})[k]) || 0;
+            if (v) F.push({slot: k, label: (ci ? 'Past year ' + ci : 'Year to date') + ' ' + NM[k] + ' (item 12B) \u2192 ' + c.toUpperCase(), value: v, src: src, yearScoped: true, col: c, apply: true}); }); });
+          return {fields: F, job: j, warn: warn.map(function (w) { return String(w).replace(/<[^>]+>/g, '').replace(' - it is left out (the method is set to Choose for each)', ' - leave it out of the income'); })};
+        });
+      });
     });
   }
   /* the income check: each job worked out with the Income Calculator's math, against the income the loan uses, and the DTI;
@@ -3413,7 +3476,7 @@
   /* 57.48: the Income Calculator's job beside the document's - shown here only; the calculator's figures never go onto the request */
   function voeCmpHtml(x) {
     var A = x.cmp.job, Bj = voeJobs(x.r)[0].job, ca = x.cmp.c, cb = x.c, cb1 = x.list[0].c, n = 0, rows = [];
-    var dl = {voe: 'The VOE', paystub: 'The paystub', typed: 'Typed here'}[x.r.chk.src] || 'The document';
+    var dl = x.r.chk.kind === 'letter' ? 'The letter' : {voe: 'The VOE', paystub: 'The paystub', typed: 'Typed here'}[x.r.chk.src] || 'The document';
     var sum = function (y) { return VOE_KEYS.reduce(function (t, k) { return t + N(y && y[k]) + (k === 'other' ? N(y && y.diff) + N(y && y.swing) : 0); }, 0); };
     var row = function (lab, va, vb, money) {
       if (money ? !(N(va) || N(vb)) : !(va || vb)) return;
@@ -3439,9 +3502,11 @@
       var parts = voeParts(x.c), many = x.list.length > 1;
       var verdict = x.allOff ? '<b>Not counted</b> - "Use this job" is unticked' + (x.used != null ? '; the loan uses ' + usd(x.used) + ' (' + esc(x.from) + ')' : '')
         : x.used == null ? '<span class="note">Type the monthly income the loan uses for this job to compare.</span>'
+        : x.r.chk.mark ? '<b class="bad">Not a verification</b> - it says ' + usd(x.c.total) + ' a month against the ' + usd(x.used) + ' the loan uses (' + esc(x.from) + '), but the employer did not issue it'
         : x.diff >= -0.5 ? '<b style="color:#3ecf8e">Supported</b> - the loan uses ' + usd(x.used) + ' (' + esc(x.from) + ')' + (x.diff > 0.5 ? ', ' + usd(x.diff) + ' a month to spare' : '')
         : '<b style="color:#ff6b6b">Short by ' + usd(-x.diff) + ' a month</b> - the loan uses ' + usd(x.used) + ' (' + esc(x.from) + ')';
-      return '<div class="it" style="margin-top:6px"><b>Form ' + (x.i + 1) + ' - ' + esc(x.r.empName || x.r.chk.emp || 'employer') + '</b> <span class="note">(' + ({voe: 'from the VOE ', paystub: 'from the paystub ', typed: 'typed here', calc: 'from the Income Calculator'}[x.r.chk.src] || 'from the worksheet ') + esc(x.r.chk.file || '') + (x.r.chk.edited && x.r.chk.src !== 'typed' ? ', changed here' : '') + ')</span>' +
+      return '<div class="it" style="margin-top:6px"><b>Form ' + (x.i + 1) + ' - ' + esc(x.r.empName || x.r.chk.emp || 'employer') + '</b> <span class="note">(' + (x.r.chk.kind === 'letter' ? 'from the letter ' : {voe: 'from the VOE ', paystub: 'from the paystub ', typed: 'typed here', calc: 'from the Income Calculator'}[x.r.chk.src] || 'from the worksheet ') + esc(x.r.chk.file || '') + (x.r.chk.edited && x.r.chk.src !== 'typed' ? ', changed here' : '') + ')</span>' +
+        (x.r.chk.mark ? '<div class="bad" style="margin:2px 0">Marked "' + esc(x.r.chk.mark) + '" - not issued by the employer: this is what it says, not a verification</div>' : '') +
         '<div>Qualifying income: <b>' + usd(x.c.total) + '</b> a month' + (parts ? ' (' + parts + ')' : '') + (many ? ' from ' + x.list.length + ' jobs' : '') + '</div>' +
         (many ? x.list.map(function (y, k) { var q = voeParts(y.c); return '<div class="note" style="margin:2px 0">' + esc(y.title || 'Job ' + (k + 1)) + ': ' + (y.off ? 'not used ("Use this job" is unticked)' : usd(y.c.total) + (q ? ' (' + q + ')' : '') + ' - ' + esc(voeNote(y.c))) + '</div>'; }).join('')
           : '<div class="note" style="margin:2px 0">' + esc(x.list[0].off ? 'Not used - "Use this job" is unticked' : voeNote(x.c)) + '</div>') +
@@ -4832,5 +4897,5 @@
     var lists = {commit: COMMIT_STYLES, addendum: ADD_STYLES, lease: LEASE_STYLES, estimate: EST_STYLES, pl: PL_STYLES, pay: PAY_STYLES, gift: GIFT_TYPES, lox: LOX_STYLES, cpa: CPA_STYLES, voe: VOE_STYLES, schc: [['analysis', 'Cash-flow analysis'], ['summary', 'One-page summary']]};
     return ORDER.map(function (k) { return {type: k, label: B[k].label, sub: B[k].sub, styles: lists[k] || []}; }).concat([{type: 'estimate', label: 'Contractor estimate sample scopes', sub: '', styles: [], presets: Object.keys(EST_PRESETS).map(function (k) { return [k, EST_PRESETS[k][0]]; })}]);
   }
-  window.MTBuild = {open: open, close: close, catalog: catalog, builders: B, drafts: function () { return drafts; }, parseApproval: parseApproval, parseContract: parseContract, parseCpaLetter: parseCpaLetter, voePart2: voePart2, file: file, transferTax: transferTax};
+  window.MTBuild = {open: open, close: close, catalog: catalog, builders: B, drafts: function () { return drafts; }, parseApproval: parseApproval, parseContract: parseContract, parseCpaLetter: parseCpaLetter, voePart2: voePart2, readVoe: readVoe, file: file, transferTax: transferTax};
 })();
