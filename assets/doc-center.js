@@ -173,7 +173,7 @@
   }
   async function tessOcr(images, prog, retried) {
     var T = await tess(); if (!T) throw new Error('The OCR engine could not be loaded - an internet connection is needed the first time OCR runs (cdnjs.cloudflare.com or cdn.jsdelivr.net may be blocked).');
-    var n = Math.min(poolSize(), images.length), texts = new Array(images.length), confs = new Array(images.length), skipped = 0, next = 0, finished = 0;
+    var n = Math.min(poolSize(), images.length), texts = new Array(images.length), confs = new Array(images.length), boxes = new Array(images.length), skipped = 0, next = 0, finished = 0;
     try { await worker(T, 0); } catch (e) { throw new Error('The OCR engine could not start (' + (e && e.message || e) + '). Reload the page and try again.'); }
     /* 57.8: a page that hangs the engine is given up after 75 seconds - the engine is restarted and the next page goes on */
     var limit = function (pr, ms) { var t; return Promise.race([pr, new Promise(function (_, no) { t = setTimeout(function () { no(new Error('timeout')); }, ms); })]).then(function (v) { clearTimeout(t); return v; }, function (e) { clearTimeout(t); throw e; }); };
@@ -189,6 +189,8 @@
           if ((best.confidence || 0) < 60) { var turn = await upright(W, img, limit); if (turn) { img = turnCanvas(img, turn); lastOcr.turned = (lastOcr.turned || 0) + 1; var rt = await limit(W.recognize(img, {rotateAuto: true}), 75000); if ((rt.data.confidence || 0) > (best.confidence || 0)) best = rt.data; } }
           if ((best.confidence || 0) < 65) { await W.setParameters({tessedit_pageseg_mode: '6'}); try { var r2 = await limit(W.recognize(img, {rotateAuto: true}), 45000); if ((r2.data.confidence || 0) > (best.confidence || 0)) best = r2.data; } catch (e2) { if (String(e2 && e2.message) === 'timeout') throw e2; } }
           texts[i] = best.text; confs[i] = best.confidence || 0;
+          /* 57.45: where each word sits, for readers that tell a form's columns apart (readWords) */
+          boxes[i] = {w: img.width, h: img.height, words: (best.words || []).map(function (w) { var b = w.bbox || {}; return {s: String(w.text || ''), x: b.x0 || 0, y: b.y0 || 0, w: (b.x1 || 0) - (b.x0 || 0), h: (b.y1 || 0) - (b.y0 || 0)}; }).filter(function (w) { return w.s.trim(); })};
         } catch (e) {
           if (String(e && e.message) !== 'timeout') throw e;
           skipped++; dropWorker(k); W = await worker(T, k);
@@ -198,7 +200,7 @@
     }
     var lanes = []; for (var k = 0; k < n; k++) lanes.push(lane(k));
     await Promise.all(lanes);
-    lastOcr.texts = texts; lastOcr.confs = confs;
+    lastOcr.texts = texts; lastOcr.confs = confs; lastOcr.boxes = boxes;
     var out = texts.map(function (t) { return (t || '') + '\n'; }).join('');
     lastOcr.skipped = skipped;
     curProg = null;
@@ -287,6 +289,45 @@
       return ocr([img], prog, false, {title: 'Reading ' + (name || 'the picture')}).then(ocrFix);
     }
     return file.text();
+  }
+
+  /* 57.45: the words of a document with where each sits on its page ({s, x, y, w, h}, y from the top), and the text as readText
+     gives it - a form whose columns share their lines (Form 1005 items 1 and 2) can then be read column by column. A PDF's own
+     text first; a scan, a drawn-only PDF or a picture is read with Tesseract, which gives the boxes. */
+  async function readWords(file, prog) {
+    var name = file.name || '', type = file.type || '', images = [], i;
+    if (/\.pdf$/i.test(name) || type === 'application/pdf') {
+      var L = await pdfLib(); if (!L) throw new Error('The PDF reader could not be loaded.');
+      var pdf = await L.getDocument({data: await file.arrayBuffer(), disableWorker: true}).promise, pages = [];
+      for (var p = 1; p <= Math.min(pdf.numPages, 6); p++) {
+        var pg = await pdf.getPage(p), vp = pg.getViewport({scale: 1}), tc = await pg.getTextContent(), words = [];
+        (tc.items || []).forEach(function (it) { var s = String(it.str || ''); if (!s.trim()) return; var tr = it.transform || [1, 0, 0, 1, 0, 0], h = Math.abs(tr[3]) || it.height || 10;
+          words.push({s: s, x: tr[4], y: vp.height - tr[5] - h * 0.8, w: it.width || s.length * h * 0.5, h: h}); });
+        pages.push({w: vp.width, h: vp.height, words: words});
+      }
+      if (pages.some(function (q) { return q.words.length > 20; }) && readable(pages.map(function (q) { return q.words.map(function (w) { return w.s; }).join(' '); }).join('\n'))) return {pages: pages, text: await pdfText(file, prog), how: 'pdf'};
+      for (i = 1; i <= Math.min(pdf.numPages, 4); i++) { var page = await pdf.getPage(i), v2 = page.getViewport({scale: 2}), c = document.createElement('canvas'); c.width = v2.width; c.height = v2.height;
+        try { await page.render({canvasContext: c.getContext('2d'), viewport: v2, intent: 'print', background: 'rgb(255,255,255)'}).promise; } catch (e) {}
+        if (blankCanvas(c)) { var pics = await pdfImages(pdf, page, L); if (pics.length) { images = images.concat(pics); continue; } } images.push(c); }
+    } else if (/^image\//.test(type) || /\.(png|jpe?g|webp|gif|bmp|tiff?)$/i.test(name)) {
+      images.push(await new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { rej(new Error('This image could not be opened.')); }; im.src = URL.createObjectURL(file); }));
+    } else return {pages: [], text: await file.text(), how: 'text'};
+    var out = await ocr(images.map(unruled), prog, false, {engine: 'tesseract', title: 'Reading ' + (name || 'the picture')});
+    return {pages: (lastOcr.boxes || []).filter(Boolean), text: ocrFix(out), how: 'ocr'};
+  }
+  /* a form's ruled lines taken out before OCR (runs of dark pixels far longer than any letter stroke), so a figure typed on a
+     line or against a box edge reads as itself - the page keeps its size, so word positions stay where they were */
+  function unruled(img) {
+    try {
+      var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height; if (!w || !h || w * h > 40e6) return img;
+      var c = document.createElement('canvas'); c.width = w; c.height = h; var g = c.getContext('2d', {willReadFrequently: true}); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0);
+      var d = g.getImageData(0, 0, w, h), px = d.data, dark = new Uint8Array(w * h), i, x, y, run, minH = Math.max(40, Math.round(w * 0.045)), minV = Math.max(40, Math.round(h * 0.035)), wipe = new Uint8Array(w * h);
+      for (i = 0; i < w * h; i++) dark[i] = (px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11) < 150 ? 1 : 0;
+      for (y = 0; y < h; y++) { run = 0; for (x = 0; x <= w; x++) { if (x < w && dark[y * w + x]) run++; else { if (run >= minH) for (var k = x - run; k < x; k++) wipe[y * w + k] = 1; run = 0; } } }
+      for (x = 0; x < w; x++) { run = 0; for (y = 0; y <= h; y++) { if (y < h && dark[y * w + x]) run++; else { if (run >= minV) for (var q = y - run; q < y; q++) wipe[q * w + x] = 1; run = 0; } } }
+      var n = 0; for (i = 0; i < w * h; i++) if (wipe[i]) { px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = 255; n++; }
+      if (!n) return img; g.putImageData(d, 0, 0); return c;
+    } catch (e) { return img; }
   }
 
   /* ============================================================== shared storage */
@@ -865,6 +906,6 @@
     /* v57 phase 4: no polling - the inline library is placed when the page is ready and shortly after clicks, when the Documents panels appear */
     var it = 0; setTimeout(inline, 1500); document.addEventListener('click', function () { clearTimeout(it); it = setTimeout(inline, 300); }, true);
   }
-  window.MTDocs = {__v56: true, readText: readText, ocr: ocr, detect: detect, extract: extract, TYPES: TYPES, DEST: DEST, SECTIONS: SECTIONS, open: open, close: close, list: function () { return mem; }, add: add, send: send, queue: queue, EX: EX, __pdfPictures: async function (file) { var L = await pdfLib(), pdf = await L.getDocument({data: await file.arrayBuffer()}).promise, out = []; for (var k = 1; k <= pdf.numPages; k++) out = out.concat(await pdfImages(pdf, await pdf.getPage(k), L)); return out; }, openIncome: function (id) { var d = typeof id === 'object' ? id : find(id); if (d) openIncome(d); }, find: find, ready: function () { return ready || load(); }};
+  window.MTDocs = {__v56: true, readText: readText, readWords: readWords, ocr: ocr, detect: detect, extract: extract, TYPES: TYPES, DEST: DEST, SECTIONS: SECTIONS, open: open, close: close, list: function () { return mem; }, add: add, send: send, queue: queue, EX: EX, __pdfPictures: async function (file) { var L = await pdfLib(), pdf = await L.getDocument({data: await file.arrayBuffer()}).promise, out = []; for (var k = 1; k <= pdf.numPages; k++) out = out.concat(await pdfImages(pdf, await pdf.getPage(k), L)); return out; }, openIncome: function (id) { var d = typeof id === 'object' ? id : find(id); if (d) openIncome(d); }, find: find, ready: function () { return ready || load(); }};
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
