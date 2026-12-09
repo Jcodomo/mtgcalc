@@ -8,7 +8,9 @@
 //     count, the large-deposit line and the trend; a personal account, ownership and 24 statements;
 //   - uploaded statements (text) fill a period each with the NSF / overdraft items, the transfers in, the bank and the last 4
 //     digits; the Documents reader sends the same; a file saved before 57.52 still works;
-//   - the worksheet (Print calculator) and the Income Report page; the income reaches the calculator's totals.
+//   - the worksheet (Print calculator) and the Income Report page; the income reaches the calculator's totals;
+//   - 57.53: the fixed expense factor table (business type by full-time employees / contractors), co-mingled accounts, the ownership
+//     and self-employment checks, and the income worksheet (Export worksheet) in the sections of a lender request form.
 // The calculator is put back as it was afterwards.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const out = []; const ok = (name, cond, info) => { out.push({ name, pass: !!cond, info: String(info == null ? '' : info).slice(0, 260) }); return !!cond; };
@@ -138,13 +140,62 @@ if (window.MTDocs && MTDocs.extract && MTDocs.send) {
   await dropDocs('bstest-');
 }
 
+/* ---- 9. 57.53: the fixed expense factor table, co-mingled accounts, ownership and self-employment, the income worksheet */
+const prepSaved = localStorage.getItem('mt.nqm.prep'); localStorage.removeItem('mt.nqm.prep');
+S.nonqm = undefined; NQM.add('bank'); await sleep(300);
+for (let i = 0; i < 12; i++) fire(cellIn(i, 2), '8333.33');
+await sleep(100); b = NQM.bank();
+ok('no business type chosen: the typed ratio (50%) is used and the table is shown with a prompt', b.factor === null && near(b.ratio, 0.5) && !!document.getElementById('nqmFt') && field('Expense ratio') && checks().some((c) => /Choose the business type/.test(c)), b.ratio);
+fire(field('Business type'), 'service'); await sleep(150); fire(field('Full-time employees'), '0-1'); await sleep(150); b = NQM.bank();
+ok('service business, 0-1 employees: 30% from the table - $5,833.33 a month on $8,333.33 of average deposits', b.factor === 30 && near(b.income, 5833.331) && txt('nqmIncBs') === '$5,833.33' && !field('Expense ratio') && /^30% from the table/.test(txt('nqmFac')), b.factor + ' ' + b.income);
+ok('the table shows the income at every factor', txt('nqmFi-product-1') === '$3,333.33' && txt('nqmFi-realestate-2') === '$1,666.67' && txt('nqmFi-service-0') === '$5,833.33', txt('nqmFi-product-1') + ' ' + txt('nqmFi-realestate-2'));
+ok('the chosen cell is marked', document.querySelector('#nqmFt .nqm-fc.on') && document.querySelector('#nqmFt .nqm-fc.on').getAttribute('aria-pressed') === 'true' && document.querySelectorAll('#nqmFt .nqm-fc[aria-pressed="true"]').length === 1);
+document.querySelector('#nqmFt [aria-label^="Product business, 2-10"]').click(); await sleep(200); b = NQM.bank();
+ok('choosing a cell (product business, 2-10): 60% and $3,333.33 - $2,500 a month less, the selects follow', b.factor === 60 && near(b.income, 3333.332) && S.nonqm.bank.bizType === 'product' && S.nonqm.bank.staff === '2-10' && field('Business type').value === 'product' &&
+  document.activeElement && document.activeElement.classList.contains('on'), b.factor + ' ' + (document.activeElement && document.activeElement.className));
+ok('the expense check names the factor', checks().some((c) => /Expense factor 60% from the table: product business, 2-10/.test(c)), checks().join(' || '));
+fire(field('Review type'), 'comingled'); await sleep(200); b = NQM.bank();
+ok('co-mingled account: the table still applies, with a note on personal deposits', b.factor === 60 && checks().some((c) => /Co-mingled account/.test(c)) && !!document.getElementById('nqmFt'));
+fire(field('Review type'), 'cpa'); await sleep(200); b = NQM.bank();
+ok('CPA / P&L ratio: the table is not used, the typed ratio is', b.factor === null && near(b.ratio, 0.5) && !document.getElementById('nqmFt') && field('Expense ratio'));
+fire(field('Review type'), 'personal'); await sleep(200);
+ok('personal account: no expense factor', NQM.bank().ratio === 0 && !document.getElementById('nqmFt'));
+fire(field('Review type'), 'fixed'); await sleep(200);
+ok('back to a business account: the chosen cell is kept', NQM.bank().factor === 60);
+fire(field('Business ownership'), '20'); fire(field('Self-employed'), 'lt1'); await sleep(100);
+ok('under 25% ownership and under 1 year self-employed are flagged', checks().some((c) => /^warn: 20% ownership/.test(c)) && checks().some((c) => /^warn: Self-employed less than 1 year/.test(c)), checks().join(' || '));
+fire(field('Business ownership'), '100'); fire(field('Self-employed'), 'ge1'); await sleep(100);
+fire(field('Prepared by'), 'Pat Sample'); fire(field('Company'), 'Sample Mortgage Co'); fire(field('Email / phone'), 'pat@example.com');
+[...document.querySelectorAll('.nqm-docs input')].slice(0, 2).forEach((x) => x.click());
+fire(document.getElementById('nqmExc'), 'Sample exception request'); await sleep(100);
+ok('worksheet details are kept, and who prepared it is remembered for the next file', S.nonqm.bank.prepBy === 'Pat Sample' && S.nonqm.bank.docs.tax && S.nonqm.bank.docs.cpa && !S.nonqm.bank.docs.credit && S.nonqm.bank.exception === 'Sample exception request' &&
+  JSON.parse(localStorage.getItem('mt.nqm.prep') || '{}').prepCo === 'Sample Mortgage Co');
+const ws = NQM.incomeSheet(false), wd = new DOMParser().parseFromString(ws, 'text/html'), wt = wd.body.textContent;
+ok('income worksheet: six sections, as a request form', wd.querySelectorAll('.ws-bar').length === 6 && ['I. Prepared by', 'II. Applicant information', 'III. Income analysis', 'IV. Documents in the file', 'V. Exception request', 'VI. Comments'].every((h) => wt.includes(h)) && /Bank Statement Income Worksheet/.test(wd.title));
+ok('income worksheet: the boxes ticked - 12 months, business account, product, 2-10, at least 1 year', (() => { const on = [...wd.querySelectorAll('.cb.on')].map((x) => x.parentNode.textContent.trim());
+  return on.includes('12 or') && on.includes('Business') && on.includes('Product') && on.includes('Yes') && !on.includes('Service') && on.includes('2 years of tax returns') && on.includes('CPA / tax preparer letter') && !on.includes('Credit report'); })(),
+  [...wd.querySelectorAll('.cb.on')].map((x) => x.parentNode.textContent.trim()).join(' | '));
+ok('income worksheet: the factor table with the chosen cell, and the calculation', wd.querySelector('.ws-ft td.on') && /60%/.test(wd.querySelector('.ws-ft td.on').textContent) && /\$3,333\.33/.test(wd.querySelector('.ws-ft td.on').textContent) &&
+  wd.querySelector('.ws-calc tr.fin').textContent.includes('$3,333.33') && /Less: expense factor 60% \(from the table\)/.test(wt));
+ok('income worksheet: prepared by, the exception request, and the month-by-month calculator on a landscape page', /Sample Mortgage Co/.test(wt) && /Sample exception request/.test(wt) && wd.querySelectorAll('.land table.led tbody tr').length === 12 &&
+  /@page land\{size:letter landscape/.test(ws) && /\.land\{page:land/.test(ws) && !/window\.print/.test(ws));
+written = ''; alerted = '';
+window.open = () => ({ document: { write: (h) => { written += h; }, close: () => {} } }); NQM.exportBank();
+window.open = () => null; window.alert = (m) => { alerted = String(m); }; NQM.exportBank(); window.open = wo; window.alert = al;
+ok('Export worksheet writes the worksheet and prints it; a blocked pop-up says so', /Bank Statement Income Worksheet/.test(written) && /window\.print\(\)/.test(written) && /Allow pop-ups to export/.test(alerted));
+pages = []; try { pages = G('buildReportPages')(); } catch (e) { pages = ['ERR ' + e.message]; }
+const pg2 = pages.map((p) => (typeof p === 'string' ? p : JSON.stringify(p))).find((p) => /Bank Statement Income/.test(p)) || '';
+ok('the Income Report names the table cell', /from the table: product business, 2-10 full-time employees/.test(pg2));
+if (prepSaved == null) localStorage.removeItem('mt.nqm.prep'); else localStorage.setItem('mt.nqm.prep', prepSaved);
+
 /* ---- 8. a file saved before 57.52 */
 S.nonqm = undefined; NQM.add('bank'); await sleep(200);
 S.nonqm.bank.deposits = Array.from({ length: 24 }, (_, i) => (i < 12 ? { gross: 10000 + i * 1000, inel: 500 } : { gross: 0, inel: 0 }));
 delete S.nonqm.bank.name; delete S.nonqm.bank.f1003; delete S.nonqm.bank.comments;
 let threw = ''; try { NQM.render(); G('RECALC')(); } catch (e) { threw = e.message; } await sleep(200); b = NQM.bank();
 ok('an older file still works: no periods, NSF or exclusions saved', !threw && near(b.total, 12 * 10000 + 66 * 1000 - 12 * 500) && b.errors === 0 && rows().length === 12 && cellIn(0, 0).value === '' && cellIn(0, 1).value === '0', threw || b.total);
-ok('an older file prints', /Month 1/.test(NQM.bankSheet(false)));
+ok('an older file prints', /Month 1/.test(NQM.bankSheet(false)) && /Month 1/.test(NQM.incomeSheet(false)));
+ok('an older file keeps its typed expense ratio', NQM.bank().factor === null && near(NQM.bank().ratio, 0.5));
 
 S.nonqm = base === 'null' ? undefined : JSON.parse(base); try { NQM.render(); G('RECALC')(); } catch (e) {}
 ok('no page errors', !errs.length, errs.join(' | '));

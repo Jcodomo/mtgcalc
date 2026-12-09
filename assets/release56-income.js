@@ -87,7 +87,7 @@
   /* -------------------------------------------------- W-2 & Salary first */
   function openW2() {
     var q = new URLSearchParams(location.search);
-    if (q.get('tab') || q.get('ocr') || q.get('mtdoc')) return;            /* a link asked for another tab */
+    if (q.get('tab') || q.get('ocr') || q.get('mtdoc') || /^#(tab=|bank$|nqm-bank$)/i.test(location.hash)) return;   /* a link asked for another tab (57.53: #tab=..., #bank) */
     if (typeof window.switchTab !== 'function') return;
     var active = document.querySelector('#tabbar .tab.active');
     if (!active || active.dataset.tab !== 'w2') window.switchTab('w2');

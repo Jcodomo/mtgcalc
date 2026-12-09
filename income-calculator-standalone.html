@@ -10129,7 +10129,7 @@ window.__mtgcalcBridge = {
   function state() {
     var S = G('S'); if (!S) return null;
     if (!S.nonqm) S.nonqm = {
-      bank: {use: false, b: 1, months: 12, method: 'fixed', expense: 50, own: 100, name: '', bankName: '', acct: '', f1003: 0, comments: '', deposits: blankDeposits()},
+      bank: {use: false, b: 1, months: 12, method: 'fixed', expense: 50, own: 100, name: '', bankName: '', acct: '', f1003: 0, comments: '', bizType: '', staff: '', selfEmp: '', prepBy: '', prepCo: '', prepContact: '', exception: '', docs: {}, deposits: blankDeposits()},
       dscr: {use: false, b: 1, loan: 0, rate: 0, term: 360, io: false, rent: 0, haircut: 0, taxes: 0, ins: 0, hoa: 0},
       prepay: {type: 'step54321', years: 5, flat: 3, free: 20, payoff: 0}
     };
@@ -10142,7 +10142,16 @@ window.__mtgcalcBridge = {
 
   /* ------------------------------------------------------------ calculations */
   var NQM = window.NQM = {};
-  NQM.METHODS = {fixed: 'Business account - fixed expense factor', cpa: 'Business account - CPA / P&L expense ratio', personal: 'Personal account - 100% of business deposits'};
+  NQM.METHODS = {fixed: 'Business account - fixed expense factor', comingled: 'Co-mingled account (business and personal) - fixed expense factor', cpa: 'Business account - CPA / P&L expense ratio', personal: 'Personal account - 100% of business deposits'};
+  /* 57.53: the fixed expense factor table - the business type by the number of full-time employees or contractors. Choosing both sets the
+     expense ratio; left unchosen, the ratio is typed in as before. Real estate is a property investor, flipper or developer. */
+  NQM.FACTORS = {service: [30, 50, 60], product: [40, 60, 70], realestate: [70, 75, 80]};
+  NQM.BIZ = {service: 'Service business', product: 'Product business', realestate: 'Real estate investor, flipper or developer'};
+  NQM.STAFF = ['0-1', '2-10', '10+'];
+  NQM.SELF = {lt1: 'Less than 1 year', ge1: '1 year or more'};
+  NQM.DOCS = [['tax', '2 years of tax returns'], ['cpa', 'CPA / tax preparer letter'], ['narrative', 'Business narrative'], ['assets', 'Asset statements'], ['credit', 'Credit report'], ['leases', 'Lease agreements (DSCR / no-ratio)']];
+  function tableBiz(B) { return B.method === 'fixed' || B.method === 'comingled'; }
+  NQM.factor = function (B) { var row = NQM.FACTORS[B.bizType], i = NQM.STAFF.indexOf(String(B.staff || '')); return tableBiz(B) && row && i >= 0 ? row[i] : null; };
   /* 57.52: the bank statement income calculator. Each period: the NSF count, the total deposits and three kinds of excluded deposits -
      large, other (transfers in, loan proceeds, refunds) and additional amounts, several to a cell ("1,200 + 350"). Total eligible
      deposits over all the statements are averaged, less the expense ratio, times ownership: the income from bank statements. With a
@@ -10173,7 +10182,7 @@ window.__mtgcalcBridge = {
       if (r.key != null) { if (seen[r.key] != null) r.errors.push('Same period as row ' + (seen[r.key] + 1)); else seen[r.key] = r.i; }
     });
     var total = sum('net'), avg = total / m;
-    var ratio = B.method === 'personal' ? 0 : Math.max(0, Math.min(100, N(B.expense))) / 100;
+    var fac = NQM.factor(B), ratio = B.method === 'personal' ? 0 : (fac != null ? fac : Math.max(0, Math.min(100, N(B.expense)))) / 100;
     var afterExp = avg * (1 - ratio), own = Math.max(0, Math.min(100, N(B.own))) / 100, income = afterExp * own;
     var f1003 = Math.max(0, N(B.f1003)), monthly = f1003 > 0 ? Math.min(income, f1003) : income;
     var keys = rows.filter(function (r) { return r.key != null; }).map(function (r) { return r.key; }), gaps = [];
@@ -10186,12 +10195,13 @@ window.__mtgcalcBridge = {
     return {months: m, rows: rows, filled: filled, nsf: sum('nsf'), gross: sum('gross'), large: sum('large'), inel: sum('inel'), add: sum('add'), excl: sum('excl'),
             total: total, avg: avg, avgGross: sum('gross') / m, ratio: ratio, expense: avg * ratio, own: own, income: income, f1003: f1003, monthly: monthly,
             capped: f1003 > 0 && income > f1003 + 0.005, errors: rows.reduce(function (s, r) { return s + r.errors.length; }, 0), gaps: gaps, trend: trend,
-            dated: keys.length, used: B.use ? monthly : 0};
+            dated: keys.length, used: B.use ? monthly : 0, afterExp: afterExp, method: B.method, factor: fac, bizType: B.bizType || '', staff: B.staff || '', selfEmp: B.selfEmp || ''};
   };
   /* what the calculator flags below the table, most serious first */
   NQM.bankChecks = function (b) {
     b = b || NQM.bank(); if (!b) return [];
-    if (!b.filled) return [{t: 'info', h: 'Enter each statement\'s total deposits and exclusions, or upload the statements.'}];
+    var prof = profileChecks(b);
+    if (!b.filled) return [{t: 'info', h: 'Enter each statement\'s total deposits and exclusions, or upload the statements.'}].concat(prof);
     var out = [];
     if (b.errors) out.push({t: 'bad', h: b.errors + ' error' + (b.errors === 1 ? '' : 's') + ' in the periods - see the Errors column.'});
     if (b.gaps.length) out.push({t: 'bad', h: 'No statement for ' + b.gaps.slice(0, 4).map(periodName).join(', ') + (b.gaps.length > 4 ? ' and ' + (b.gaps.length - 4) + ' more' : '') + ' - the statements need to be consecutive.'});
@@ -10201,8 +10211,18 @@ window.__mtgcalcBridge = {
       var p = b.trend.pct, dir = Math.abs(p) < 0.005 ? 'level' : (p < 0 ? 'down ' : 'up ') + Math.abs(100 * p).toFixed(1) + '%';
       out.push({t: p <= -0.2 ? 'warn' : 'info', h: 'Trend, for information: the last ' + b.trend.half + ' months average ' + usd(b.trend.recent) + ' of eligible deposits against ' + usd(b.trend.prior) + ' for the ' + b.trend.half + ' before - ' + dir + '.' + (p <= -0.2 ? ' A falling trend may need an explanation.' : '')});
     } else if (b.filled === b.months && b.dated < b.months) out.push({t: 'info', h: 'Enter each statement\'s period (for example Oct 2026) to check that the months are consecutive and to see the trend.'});
-    return out;
+    return out.concat(prof);
   };
+  /* 57.53: the borrower and the business behind the statements */
+  function profileChecks(b) {
+    var out = [], pc = Math.round(b.own * 100);
+    if (b.selfEmp === 'lt1') out.push({t: 'warn', h: 'Self-employed less than 1 year: most bank statement programs need at least 1 year, many 2. Check the program before submitting.'});
+    if (b.own > 0 && b.own < 0.25) out.push({t: 'warn', h: pc + '% ownership: most bank statement programs need the borrower to own at least 25% of the business.'});
+    if (b.method === 'comingled') out.push({t: 'info', h: 'Co-mingled account: count the business deposits; put personal deposits - payroll, transfers from personal accounts - in Excluded other deposits.'});
+    if (b.factor != null) out.push({t: 'info', h: 'Expense factor ' + b.factor + '% from the table: ' + NQM.BIZ[b.bizType].toLowerCase() + ', ' + b.staff + ' full-time employees or contractors. The business type and head count need to match what underwriting will find - the table shows the income at every factor.'});
+    else if (b.method === 'fixed' || b.method === 'comingled') out.push({t: 'info', h: 'Choose the business type and the number of full-time employees or contractors to take the expense factor from the table, or keep the ' + Math.round(b.ratio * 1000) / 10 + '% entered.'});
+    return out;
+  }
   function cmp1003(b) {
     if (!b.f1003) return {t: 'info', h: 'Enter the monthly income from the initial 1003 to compare. Qualifying income is the lower of the two; left at 0, the statements alone are used.'};
     if (b.capped) return {t: 'warn', h: 'The statements support ' + usd(b.income) + ' a month, more than the ' + usd(b.f1003) + ' on the 1003, so qualifying income is the 1003 figure: <b>' + usd(b.monthly) + '</b>.'};
@@ -10241,7 +10261,8 @@ window.__mtgcalcBridge = {
   NQM.total = function () { var b = NQM.bank(), d = NQM.dscr(), p = NQM.pl(); return {bank: b ? b.used : 0, dscr: d ? d.used : 0, pl: p ? p.used : 0}; };
   NQM.set = function (sec, key, val, num) {
     var q = state(); if (!q) return; q[sec][key] = num ? N(val) : val;
-    window.RECALC && window.RECALC(); if (key !== 'use' && key !== 'months' && key !== 'method') paint(); else NQM.render();
+    if (sec === 'bank' && /^prep/.test(key)) { try { var pv = {}; ['prepBy', 'prepCo', 'prepContact'].forEach(function (k) { pv[k] = q.bank[k] || ''; }); localStorage.setItem('mt.nqm.prep', JSON.stringify(pv)); } catch (e) {} }
+    window.RECALC && window.RECALC(); if (!/^(use|months|method|bizType|staff)$/.test(key)) paint(); else NQM.render();
   };
   NQM.add = function (sec) { var q = state(); if (!q || !q[sec]) return; q.shown[sec] = true; q[sec].use = true; closeMenu(); window.RECALC && window.RECALC(); NQM.render();
     setTimeout(function () { var c = $('nqmCard-' + sec); if (c && c.scrollIntoView) c.scrollIntoView({behavior: 'smooth', block: 'start'}); }, 60); };
@@ -10252,6 +10273,13 @@ window.__mtgcalcBridge = {
   NQM.dep = function (i, key, val) { var q = state(); if (!q) return; q.bank.deposits[i][key] = key === 'label' || key === 'add' ? String(val == null ? '' : val) : N(val); window.RECALC && window.RECALC(); paint(); };
   /* underwriter comments: kept as typed, saved with the file when the box is left */
   NQM.note = function (v, save) { var q = state(); if (!q) return; q.bank.comments = String(v == null ? '' : v); if (save && window.RECALC) window.RECALC(); };
+  /* 57.53: a cell of the expense factor table, the documents in the file, the exception request */
+  NQM.pick = function (biz, staff) {
+    var q = state(); if (!q || !NQM.FACTORS[biz] || NQM.STAFF.indexOf(staff) < 0) return; q.bank.bizType = biz; q.bank.staff = staff;
+    window.RECALC && window.RECALC(); NQM.render(); var on = document.querySelector('#nqmFt .nqm-fc.on'); if (on) on.focus();
+  };
+  NQM.doc = function (key, on) { var q = state(); if (!q) return; q.bank.docs = q.bank.docs || {}; q.bank.docs[key] = !!on; window.RECALC && window.RECALC(); };
+  NQM.text = function (key, v, save) { var q = state(); if (!q || !/^(comments|exception)$/.test(key)) return; q.bank[key] = String(v == null ? '' : v); if (save && window.RECALC) window.RECALC(); };
 
   /* ------------------------------------------- 56.0: read uploaded statements (OCR) */
   var MONEY = /\(?-?\$?\s?\d{1,3}(?:,\d{3})+(?:\.\d{2})?\)?|\(?-?\$?\s?\d+\.\d{2}\)?/g;
@@ -10395,13 +10423,14 @@ window.__mtgcalcBridge = {
     '.foot td{border:1px solid #c8d3e1;padding:5px 7px;vertical-align:top}.foot td.com{background:#fdf1ea;height:28px}.foot ul{margin:0;padding-left:14px;columns:2;column-gap:24px}' +
     '.m24 .led td{padding:0 5px;font-size:9px;line-height:1.2}.m24 .kv th,.m24 .kv td{padding:1px 7px}.m24 .checks div{padding:1px 7px}' +
     '@media print{body{margin:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
-  NQM.bankSheet = function (print) {
+  var PRINT_JS = '<script>setTimeout(function(){window.print()},350)<\/script>';
+  NQM.bankSheet = function (print, part) {
     var q = state(), b = NQM.bank(); if (!q || !b) return '';
     var B = q.bank, S = G('S') || {}, biz = B.method !== 'personal', pct = function (v) { return Math.round(v * 10000) / 100 + '%'; };
     var title = 'Bank Statement Income Calculator - ' + (biz ? 'Business' : 'Personal') + ' Bank Statements';
     var who = String(B.name || '').trim() || [S.b1, S.b2].filter(Boolean).join(' & ');
-    var L = [['Borrower name', who], ['Bank name', B.bankName || ''], ['Account number(s) (last 4 digits)', B.acct || ''], ['Review type', biz ? 'Business' : 'Personal'],
-      ['Qualification method', biz ? (B.method === 'cpa' ? 'Expense ratio (CPA / P&L)' : 'Expense ratio') : '100% of eligible deposits'], ['Number of statements', String(b.months)]];
+    var L = [['Borrower name', who], ['Bank name', B.bankName || ''], ['Account number(s) (last 4 digits)', B.acct || ''], ['Review type', B.method === 'comingled' ? 'Co-mingled' : biz ? 'Business' : 'Personal'],
+      ['Qualification method', biz ? (B.method === 'cpa' ? 'Expense ratio (CPA / P&L)' : b.factor != null ? 'Expense factor table: ' + NQM.BIZ[B.bizType] + ', ' + B.staff + ' employees' : 'Expense ratio') : '100% of eligible deposits'], ['Number of statements', String(b.months)]];
     var R = [['Initial monthly income from 1003', b.f1003 ? usd(b.f1003) : ''], ['Business ownership percentage', pct(b.own)], ['Expense ratio', pct(b.ratio)],
       ['Average monthly eligible deposits', usd(b.avg)], ['Income from bank statements', usd(b.income)], ['Qualifying monthly income', usd(b.monthly)]];
     var kv = function (a, side) { return '<table class="kv ' + side + '">' + a.map(function (r, i) { return '<tr' + (side === 'r' && i === a.length - 1 ? ' class="fin"' : side === 'r' && i > 2 ? ' class="calc"' : '') + '><th>' + esc(r[0]) + '</th><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</table>'; };
@@ -10409,19 +10438,85 @@ window.__mtgcalcBridge = {
       return '<tr' + (r.errors.length ? ' class="err"' : '') + '><td>' + esc(r.label || 'Month ' + (i + 1)) + '</td><td class="c">' + r.nsf + '</td><td>' + usd(r.gross) + '</td><td>' + usd(r.large) + '</td><td>' + usd(r.inel) + '</td><td>' +
         (al.length ? al.map(function (x) { return usd(x); }).join(' + ') : usd(0)) + '</td><td class="b">' + usd(r.net) + '</td><td class="e">' + esc(r.errors.join('; ')) + '</td></tr>'; }).join('');
     var checks = [cmp1003(b)].filter(function (c) { return b.f1003; }).concat(NQM.bankChecks(b));
-    return '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(title + (who ? ' - ' + who : '')) + '</title><style>' + SHEET_CSS + '</style></head><body' + (b.months === 24 ? ' class="m24"' : '') + '>' +
-      '<h1>' + esc(title) + '</h1><div class="sub">' + [S.file ? 'Loan ' + esc(S.file) : '', 'Prepared ' + new Date().toLocaleDateString('en-US')].filter(Boolean).join(' · ') + '</div>' +
+    var body = '<h1>' + esc(title) + '</h1><div class="sub">' + [S.file ? 'Loan ' + esc(S.file) : '', 'Prepared ' + new Date().toLocaleDateString('en-US')].filter(Boolean).join(' · ') + '</div>' +
       '<div class="top">' + kv(L, 'l') + kv(R, 'r') + '</div>' +
       '<table class="led"><thead><tr><th>Period</th><th>NSF count</th><th>Total period deposits</th><th>Excluded large deposits</th><th>Excluded other deposits</th><th>Additional excluded deposits</th><th>Total eligible deposits</th><th>Errors</th></tr></thead><tbody>' + rows + '</tbody>' +
       '<tfoot><tr><td>Totals</td><td class="c">' + b.nsf + '</td><td>' + usd(b.gross) + '</td><td>' + usd(b.large) + '</td><td>' + usd(b.inel) + '</td><td>' + usd(b.add) + '</td><td class="b">' + usd(b.total) + '</td><td class="e">' + (b.errors ? b.errors + ' error' + (b.errors === 1 ? '' : 's') : '') + '</td></tr>' +
       '<tr class="avg"><td colspan="6">Average eligible deposits (' + usd(b.total) + ' ÷ ' + b.months + ')</td><td class="b">' + usd(b.avg) + '</td><td></td></tr></tfoot></table>' +
       (checks.length ? '<div class="checks">' + checks.map(function (c) { return '<div class="' + c.t + '">' + c.h + '</div>'; }).join('') + '</div>' : '') +
       '<table class="foot"><tr><th>Underwriter comments</th><td class="com">' + esc(B.comments || '').replace(/\n/g, '<br>') + '</td></tr><tr><th>Notes</th><td><ul>' + RULES.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul></td></tr></table>' +
-      (print ? '<script>setTimeout(function(){window.print()},350)<\/script>' : '') + '</body></html>';
+      '';
+    if (part) return {title: title, who: who, body: body};
+    return '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(title + (who ? ' - ' + who : '')) + '</title><style>' + SHEET_CSS + '</style></head><body' + (b.months === 24 ? ' class="m24"' : '') + '>' + body +
+      (print ? PRINT_JS : '') + '</body></html>';
   };
   NQM.printBank = function () {
     var w = window.open('', '_blank'); if (!w) { alert('Allow pop-ups to print the calculator.'); return; }
     w.document.write(NQM.bankSheet(true)); w.document.close();
+  };
+  /* 57.53: the income worksheet - in the sections of a lender's request form (prepared by, applicant, income analysis with the
+     expense factor table, documents, exception request, comments) on a portrait page, then the month-by-month calculator on a
+     landscape page. Print it or save it as a PDF. */
+  var WS_CSS = '@page{size:letter portrait;margin:9mm}@page land{size:letter landscape;margin:8mm}.land{page:land;break-before:page}' +
+    '.ws{font-size:10px;line-height:1.35}.ws-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding-bottom:6px;border-bottom:3px solid #12263f}' +
+    '.ws-head h2{font-size:18px;margin:0;color:#12263f}.ws-head p{margin:2px 0 0;color:#475467}.ws-meta{text-align:right;color:#475467}.ws-meta b{color:#101828}' +
+    '.ws-sec{margin-top:8px}.ws-bar{background:#1f4f8a;color:#fff;font-weight:700;padding:3px 8px;font-size:10.5px}' +
+    '.ws-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;padding:5px 2px 0}.ws-f{display:flex;gap:8px;align-items:baseline;border-bottom:1px solid #b9c9de;padding:2px 0;min-height:15px}' +
+    '.ws-f span{color:#475467;white-space:nowrap}.ws-f b{font-weight:600;flex:1;text-align:right}.ws-f b span{color:#101828;margin-left:10px}' +
+    '.ws-line{padding:4px 2px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;border-bottom:1px solid #e4e9f0}' +
+    '.cb{display:inline-block;width:9px;height:9px;border:1.2px solid #12263f;vertical-align:-1px;margin-right:4px;position:relative;box-sizing:border-box}.cb.on{background:#12263f}' +
+    '.cb.on:after{content:"";position:absolute;left:2.2px;top:0;width:2.4px;height:5px;border:solid #fff;border-width:0 1.4px 1.4px 0;transform:rotate(45deg)}' +
+    '.ws-two{display:grid;grid-template-columns:1.05fr 1fr;gap:14px;margin-top:6px;align-items:start}' +
+    '.ws-ft{width:100%;border-collapse:collapse}.ws-ft caption{text-align:left;font-weight:700;padding-bottom:3px}.ws-ft th,.ws-ft td{border:1px solid #b9c9de;padding:3px 5px;text-align:center}' +
+    '.ws-ft thead th{background:#e8f0fa;font-weight:600}.ws-ft tbody th{text-align:left;background:#f5f8fc;font-weight:600}.ws-ft td b{display:block}.ws-ft td i{font-style:normal;color:#475467;font-size:9px}' +
+    '.ws-ft td.on{background:#12263f;color:#fff}.ws-ft td.on i{color:#dbe7f5}' +
+    '.ws-calc{width:100%;border-collapse:collapse}.ws-calc td{padding:2px 6px;border-bottom:1px solid #e4e9f0}.ws-calc td+td{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}' +
+    '.ws-calc tr.st td{font-weight:700;background:#f5f8fc}.ws-calc tr.fin td{font-weight:800;font-size:11.5px;background:#12263f;color:#fff}' +
+    '.ws-flags{margin:6px 0 0;padding:0;list-style:none}.ws-flags li{padding:2px 7px;border-left:3px solid #9fb6d3;margin:2px 0;background:#f7f9fc}.ws-flags li.bad{border-color:#b42318}.ws-flags li.warn{border-color:#d4a72c}' +
+    '.ws-docs{display:grid;grid-template-columns:repeat(3,1fr);gap:3px 12px;padding:5px 2px}.ws-box{border:1px solid #b9c9de;min-height:30px;padding:5px 7px;margin-top:5px;white-space:pre-wrap}' +
+    '.ws-note{margin-top:8px;color:#667085;font-size:9px}';
+  function cb(on, label) { return '<span><i class="cb' + (on ? ' on' : '') + '"></i>' + esc(label) + '</span>'; }
+  NQM.incomeSheet = function (print) {
+    var q = state(), b = NQM.bank(); if (!q || !b) return '';
+    var B = q.bank, S = G('S') || {}, cal = NQM.bankSheet(false, 1), pct = function (v) { return Math.round(v * 10000) / 100 + '%'; }, docs = B.docs || {};
+    var fld = function (l, v) { return '<div class="ws-f"><span>' + esc(l) + '</span><b>' + esc(v == null ? '' : v) + '</b></div>'; };
+    var sec = function (n, t, html) { return '<div class="ws-sec"><div class="ws-bar">' + n + '. ' + esc(t) + '</div>' + html + '</div>'; };
+    var i0 = NQM.STAFF.indexOf(String(B.staff || '')), tb = tableBiz(B);
+    var ft = '<table class="ws-ft"><caption>Fixed expense factor table' + (tb ? ' - income at each factor' : ' (not used: ' + (B.method === 'personal' ? 'personal account' : 'CPA / P&L ratio') + ')') + '</caption><thead><tr><th>Full-time employees / contractors</th>' +
+      NQM.STAFF.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      Object.keys(NQM.FACTORS).map(function (k) { return '<tr><th>' + esc(NQM.BIZ[k]) + '</th>' + NQM.FACTORS[k].map(function (v, i) { var on = tb && B.bizType === k && i === i0;
+        return '<td' + (on ? ' class="on"' : '') + '><b>' + v + '%</b><i>' + usd(b.avg * (1 - v / 100) * b.own) + '/mo</i></td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+    var src = B.method === 'personal' ? 'personal account' : b.factor != null ? 'from the table' : B.method === 'cpa' ? 'CPA / P&L' : 'entered';
+    var calc = [['Total period deposits (' + b.months + ' statements)', usd(b.gross)], ['Less: excluded large deposits', '− ' + usd(b.large)], ['Less: excluded other deposits', '− ' + usd(b.inel)],
+      ['Less: additional excluded deposits', '− ' + usd(b.add)], ['Total eligible deposits', usd(b.total), 'st'], ['Average monthly eligible deposits (÷ ' + b.months + ')', usd(b.avg), 'st'],
+      ['Less: expense factor ' + pct(b.ratio) + ' (' + src + ')', '− ' + usd(b.expense)], ['After expenses', usd(b.afterExp)], ['Times ownership', pct(b.own)],
+      ['Income from bank statements', usd(b.income), 'st']].concat(b.f1003 ? [['Initial monthly income from 1003', usd(b.f1003)]] : []).concat([['Qualifying monthly income', usd(b.monthly), 'fin']]);
+    var flags = (b.f1003 ? [cmp1003(b)] : []).concat(NQM.bankChecks(b)).filter(function (c) { return c.t !== 'info' || /^Trend/.test(c.h); });
+    var who = String(B.name || '').trim(), bor = N(B.b) === 2 ? 2 : 1;
+    var page = '<div class="ws"><div class="ws-head"><div><h2>Bank Statement Income Worksheet</h2><p>Non-QM bank statement program - the income calculated from the statements below</p></div>' +
+      '<div class="ws-meta">' + (S.file ? 'Loan <b>' + esc(S.file) + '</b><br>' : '') + 'Prepared <b>' + new Date().toLocaleDateString('en-US') + '</b></div></div>' +
+      sec('I', 'Prepared by', '<div class="ws-grid">' + fld('Company', B.prepCo) + fld('Prepared by', B.prepBy) + fld('Email / phone', B.prepContact) + fld('Income counts for', 'Borrower ' + bor) + '</div>') +
+      sec('II', 'Applicant information', '<div class="ws-grid">' + fld('Applicant', S.b1 || '') + fld('Co-applicant', S.b2 || '') + fld('Business name', who) + fld('Business type', NQM.BIZ[B.bizType] || '') +
+        fld('Percent ownership', pct(b.own)) + '<div class="ws-f"><span>Self-employed at least 1 year</span><b>' + cb(B.selfEmp === 'ge1', 'Yes') + cb(B.selfEmp === 'lt1', 'No') + '</b></div></div>') +
+      sec('III', 'Income analysis', '<div class="ws-line">' + cb(b.months === 12, '12 or') + cb(b.months === 24, '24 months of bank statements, which are') + cb(B.method === 'personal', 'Personal') +
+        cb(B.method === 'fixed' || B.method === 'cpa', 'Business') + cb(B.method === 'comingled', 'Co-mingled') + '</div>' +
+        '<div class="ws-line">' + cb(B.bizType === 'product', 'Product') + cb(B.bizType === 'service', 'Service') + cb(B.bizType === 'realestate', 'Real estate investor / flipper / developer') +
+        '<span>Full-time employees / contractors: <b>' + esc(B.staff || '-') + '</b></span></div>' +
+        '<div class="ws-line"><span>Bank: <b>' + esc(B.bankName || '-') + '</b></span><span>Account(s), last 4: <b>' + esc(B.acct || '-') + '</b></span><span>NSF / overdraft items: <b>' + b.nsf + '</b></span>' +
+        (b.errors ? '<span style="color:#b42318">Errors in the periods: <b>' + b.errors + '</b></span>' : '') + '</div>' +
+        '<div class="ws-two">' + ft + '<table class="ws-calc">' + calc.map(function (r) { return '<tr' + (r[2] ? ' class="' + r[2] + '"' : '') + '><td>' + esc(r[0]) + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</table></div>' +
+        (flags.length ? '<ul class="ws-flags">' + flags.map(function (c) { return '<li class="' + c.t + '">' + c.h + '</li>'; }).join('') + '</ul>' : '')) +
+      sec('IV', 'Documents in the file', '<div class="ws-docs">' + NQM.DOCS.map(function (d) { return cb(docs[d[0]], d[1]); }).join('') + '</div>') +
+      sec('V', 'Exception request', '<div class="ws-box">' + esc(B.exception || '') + '</div>') +
+      sec('VI', 'Comments', '<div class="ws-box">' + esc(B.comments || '') + '</div>') +
+      '<div class="ws-note">An estimate of eligible income from the statements provided, not a credit decision. The month-by-month calculator is on the next page.</div></div>';
+    var title = 'Bank Statement Income Worksheet' + (who ? ' - ' + who : S.b1 ? ' - ' + S.b1 : '');
+    return '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + SHEET_CSS.replace('@page{size:letter landscape;margin:8mm}', '') + WS_CSS + '</style></head><body>' + page +
+      '<div class="land' + (b.months === 24 ? ' m24' : '') + '">' + cal.body + '</div>' + (print ? PRINT_JS : '') + '</body></html>';
+  };
+  NQM.exportBank = function () {
+    var w = window.open('', '_blank'); if (!w) { alert('Allow pop-ups to export the worksheet.'); return; }
+    w.document.write(NQM.incomeSheet(true)); w.document.close();
   };
 
   /* ------------------------------------------------------------------- render */
@@ -10436,10 +10531,37 @@ window.__mtgcalcBridge = {
   function useSw(sec, on, text) { return '<label class="sw" style="gap:7px"><input type="checkbox" ' + (on ? 'checked' : '') + ' onchange="NQM.set(\'' + sec + '\',\'use\',this.checked)"><span class="muted small">' + text + '</span></label>'; }
   function rmBtn(sec, what) { return '<button type="button" class="btn btn-light btn-sm nqm-x" onclick="NQM.remove(\'' + sec + '\')" title="Remove ' + what + ' from this file" aria-label="Remove ' + what + '">Remove</button>'; }
   function upBtn(sec, label, multi) { return '<label class="btn btn-light btn-sm nqm-up" title="PDF, image or text - read with OCR, then the matching fields are filled"><input type="file" accept=".pdf,image/*,.txt,.csv" ' + (multi ? 'multiple ' : '') + 'onchange="NQM.upload(\'' + sec + '\',this.files);this.value=\'\'"><span>' + label + '</span></label>'; }
+  /* 57.53: the expense ratio - from the fixed expense factor table once the business type and head count are chosen, otherwise typed */
+  function expenseRow(B) {
+    if (B.method === 'personal') return '';
+    var tb = tableBiz(B), fac = NQM.factor(B);
+    return '<div class="grid g4" style="margin-top:12px">' +
+      (tb ? f('Business type', 'bank', 'bizType', B.bizType || '', {options: [['', 'Choose - or type the ratio']].concat(Object.keys(NQM.BIZ).map(function (k) { return [k, NQM.BIZ[k]]; }))}) +
+        f('Full-time employees or contractors', 'bank', 'staff', B.staff || '', {options: [['', 'Choose']].concat(NQM.STAFF.map(function (x) { return [x, x]; }))}) : '') +
+      (fac != null ? '<div class="field"><label>Expense ratio (% of deposits)</label><div class="nqm-fac" id="nqmFac">' + fac + '%<span class="muted small"> from the table</span></div></div>'
+        : f('Expense ratio (% of deposits)', 'bank', 'expense', B.expense, {hint: tb ? 'Or choose the business type and employees to use the table' : 'From the CPA / EA letter or P&L'})) + '</div>' +
+      (tb ? factorTable(B) : '');
+  }
+  function factorTable(B) {
+    var i0 = NQM.STAFF.indexOf(String(B.staff || ''));
+    return '<div class="nqm-ft" id="nqmFt"><div class="nqm-ftcap">Fixed expense factor table, with the income from bank statements at each factor. Choose a cell to use it.</div><div class="tbl-scroll"><table class="matrix">' +
+      '<thead><tr><th rowspan="2">Business type</th><th colspan="3" class="nqm-ftg">Full-time employees / contractors</th></tr><tr>' + NQM.STAFF.map(function (x) { return '<th class="num">' + x + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      Object.keys(NQM.FACTORS).map(function (k) { return '<tr><th scope="row">' + NQM.BIZ[k] + '</th>' + NQM.FACTORS[k].map(function (v, i) { var on = B.bizType === k && i === i0;
+        return '<td><button type="button" class="nqm-fc' + (on ? ' on' : '') + '" aria-pressed="' + on + '" aria-label="' + NQM.BIZ[k] + ', ' + NQM.STAFF[i] + ' employees: ' + v + '%" onclick="NQM.pick(\'' + k + '\',\'' + NQM.STAFF[i] + '\')"><b>' + v + '%</b><span id="nqmFi-' + k + '-' + i + '">—</span></button></td>'; }).join('') + '</tr>'; }).join('') +
+      '</tbody></table></div><p class="muted small">Service: expertise or labor - medical, accounting, legal, trades, cleaning, travel. Product: physical or digital goods - retail, manufacturing, online stores, restaurants. Real estate: property investors, flippers and developers. Underwriting checks the business type and head count, and a different cell can change the income by thousands a month.</p></div>';
+  }
+  function requestDetails(B) {
+    var docs = B.docs || {};
+    return '<details class="nqm-req"><summary>Worksheet details - prepared by, documents in the file, exception request</summary><div class="grid g3">' +
+      f('Prepared by', 'bank', 'prepBy', B.prepBy || '', {text: 1}) + f('Company', 'bank', 'prepCo', B.prepCo || '', {text: 1}) + f('Email / phone', 'bank', 'prepContact', B.prepContact || '', {text: 1}) + '</div>' +
+      '<fieldset class="nqm-docs"><legend>Documents in the file</legend>' + NQM.DOCS.map(function (d) { return '<label><input type="checkbox"' + (docs[d[0]] ? ' checked' : '') + ' onchange="NQM.doc(\'' + d[0] + '\',this.checked)">' + d[1] + '</label>'; }).join('') + '</fieldset>' +
+      '<div class="field"><label for="nqmExc">Exception request</label><textarea id="nqmExc" class="cell-input nqm-com" rows="2" placeholder="Any guideline exception you are asking for, and why" oninput="NQM.text(\'exception\',this.value)" onchange="NQM.text(\'exception\',this.value,1)">' + esc(B.exception || '') + '</textarea></div></details>';
+  }
   var ADD = [['bank', 'Bank statement', '12 or 24 months of deposits, less an expense factor'], ['dscr', 'DSCR', 'Investor property qualifies on its own rent'], ['pl', 'Profit and loss', 'Net profit from a P&L statement, times ownership']];
   NQM.render = function () {
     var body = $('nqmBody'), q = state(); if (!body || !q) return;
     var B = q.bank, D = q.dscr, P = q.prepay, L = q.pl, sh = q.shown, m = N(B.months) === 24 ? 24 : 12, bor = [[1, 'B1 — Borrower 1'], [2, 'B2 — Borrower 2']];
+    if (sh.bank && !B.prepBy && !B.prepCo && !B.prepContact) { try { var pv = JSON.parse(localStorage.getItem('mt.nqm.prep') || 'null'); if (pv) { B.prepBy = pv.prepBy || ''; B.prepCo = pv.prepCo || ''; B.prepContact = pv.prepContact || ''; } } catch (e) {} }
     var cell = function (i, key, v, lab) { return '<td><input class="cell-input" type="text" inputmode="decimal" data-num="1" value="' + v + '" aria-label="' + lab + ', row ' + (i + 1) + '" oninput="NQM.dep(' + i + ',\'' + key + '\',this.value)"></td>'; };
     var ledger = function () { var h = ''; for (var i = 0; i < m; i++) { var d = B.deposits[i];
       h += '<tr><td class="nqm-per"><input class="cell-input" type="text" value="' + esc(d.label || '') + '" placeholder="Month ' + (i + 1) + '" aria-label="Period, row ' + (i + 1) + '" oninput="NQM.dep(' + i + ',\'label\',this.value)"></td>' +
@@ -10454,20 +10576,23 @@ window.__mtgcalcBridge = {
       '<output id="nqmOcr" class="nqm-ocr" hidden></output>';
     body.innerHTML = head + (!sh.bank ? '' :
       '<div class="card" id="nqmCard-bank"><div class="card-top"><span class="tag">Bank statements</span><span class="doc-name">Bank statement income calculator</span><div class="spacer"></div>' + upBtn('bank', 'Upload statements', 1) +
+      '<button type="button" class="btn btn-light btn-sm nqm-print" onclick="NQM.exportBank()" title="The income worksheet in sections, with the month-by-month calculator - print it or save it as a PDF">Export worksheet</button>' +
       '<button type="button" class="btn btn-light btn-sm nqm-print" onclick="NQM.printBank()" title="The calculator as a worksheet, to print or save as a PDF">Print calculator</button>' + useSw('bank', B.use, 'Use in qualifying income') + rmBtn('bank', 'bank statement income') + '</div><div class="card-body">' +
       '<div class="grid g4">' + f('Business or borrower name', 'bank', 'name', B.name, {text: 1, ph: 'As on the statements'}) + f('Bank name', 'bank', 'bankName', B.bankName, {text: 1}) +
       f('Account number(s) - last 4 digits', 'bank', 'acct', B.acct, {text: 1, ph: 'e.g. 1234'}) + f('Income counts for', 'bank', 'b', B.b, {options: bor, num: 1}) + '</div>' +
       '<div class="grid g4" style="margin-top:12px">' + f('Number of statements', 'bank', 'months', m, {options: [[12, '12 months'], [24, '24 months']], num: 1}) +
       f('Review type and qualification method', 'bank', 'method', B.method, {options: Object.keys(NQM.METHODS).map(function (k) { return [k, NQM.METHODS[k]]; })}) +
-      (B.method === 'personal' ? '' : f('Expense ratio (% of deposits)', 'bank', 'expense', B.expense, {hint: B.method === 'fixed' ? 'Program fixed factor - commonly 50%' : 'From the CPA / EA letter or P&L'})) +
-      f('Business ownership (%)', 'bank', 'own', B.own) + '</div>' +
+      f('Business ownership (%)', 'bank', 'own', B.own, {hint: 'Most programs need at least 25%'}) +
+      f('Self-employed', 'bank', 'selfEmp', B.selfEmp || '', {options: [['', 'Not entered']].concat(Object.keys(NQM.SELF).map(function (k) { return [k, NQM.SELF[k]]; }))}) + '</div>' +
+      expenseRow(B) +
       '<div class="tbl-scroll" style="margin-top:12px"><table class="matrix nqm-led"><thead><tr><th>Period</th><th class="num">NSF count</th><th class="num">Total period deposits</th><th class="num">Excluded large deposits</th><th class="num">Excluded other deposits</th><th class="num">Additional excluded deposits</th><th class="num">Total eligible deposits</th><th>Errors</th></tr></thead><tbody>' + ledger() + '</tbody>' +
       '<tfoot><tr class="nqm-tot"><td>Totals</td><td class="num" id="nqmTNsf">0</td><td class="num" id="nqmTGross">—</td><td class="num" id="nqmTLarge">—</td><td class="num" id="nqmTInel">—</td><td class="num" id="nqmTAdd">—</td><td class="num" id="nqmTot">—</td><td class="nqm-err" id="nqmTErr"></td></tr></tfoot></table></div>' +
       (m === 24 ? '' : '<div class="muted small" style="margin-top:6px">Choose 24 months to add rows 13-24.</div>') +
       '<div class="grid g4" style="margin-top:12px">' + box('Average monthly eligible deposits', 'nqmAvg') + box('Less: expense ratio', 'nqmExp') + box('Income from bank statements', 'nqmIncBs') + box('Qualifying monthly income', 'nqmInc', 1) + '</div>' +
       '<div class="nqm-cmp">' + f('Initial monthly income from 1003 ($)', 'bank', 'f1003', B.f1003) + '<div class="notice info" id="nqm1003"><span></span></div></div>' +
       '<div class="nqm-checks" id="nqmChecks"></div>' +
-      '<div class="field nqm-comf"><label for="nqmComments">Underwriter comments</label><textarea id="nqmComments" class="cell-input nqm-com" rows="3" placeholder="Printed on the worksheet" oninput="NQM.note(this.value)" onchange="NQM.note(this.value,1)">' + esc(B.comments || '') + '</textarea></div>' +
+      '<div class="field nqm-comf"><label for="nqmComments">Underwriter comments</label><textarea id="nqmComments" class="cell-input nqm-com" rows="3" placeholder="Printed on the worksheet - for example: paid through payment apps; seasonal, with heavier deposits in the summer; changed accounts in June" oninput="NQM.note(this.value)" onchange="NQM.note(this.value,1)">' + esc(B.comments || '') + '</textarea></div>' +
+      requestDetails(B) +
       '<div class="notice info" style="margin-top:10px"><span>Each period: total deposits less the excluded large, other and additional deposits. The total eligible deposits are averaged over all ' + m + ' statements, less the expense ratio, times ownership - the income from bank statements; with a 1003 figure, qualifying income is the lower of the two. Excluded other deposits are transfers between accounts, loan proceeds, refunds and other non-business deposits. Uploaded statements fill one period each, in date order, into the first empty rows.</span></div>' +
       '<details class="nqm-rules"><summary>Program notes</summary><ul>' + RULES.map(function (r) { return '<li>' + r + '</li>'; }).join('') + '</ul></details></div></div>') + (!sh.pl ? '' :
 
@@ -10507,6 +10632,7 @@ window.__mtgcalcBridge = {
     b.rows.forEach(function (r, i) { setT('nqmNet' + i, usd(r.net)); setT('nqmErr' + i, r.errors.join('; ')); var e = $('nqmErr' + i); if (e && e.parentNode) e.parentNode.classList.toggle('nqm-bad', r.errors.length > 0); });
     setT('nqmTNsf', String(b.nsf)); setT('nqmTGross', usd(b.gross)); setT('nqmTLarge', usd(b.large)); setT('nqmTInel', usd(b.inel)); setT('nqmTAdd', usd(b.add));
     setT('nqmTErr', b.errors ? b.errors + ' error' + (b.errors === 1 ? '' : 's') : '');
+    Object.keys(NQM.FACTORS).forEach(function (k) { NQM.FACTORS[k].forEach(function (v, i) { setT('nqmFi-' + k + '-' + i, usd(b.avg * (1 - v / 100) * b.own)); }); });
     setT('nqmTot', usd(b.total)); setT('nqmAvg', usd(b.avg)); setT('nqmExp', '−' + usd(b.expense)); setT('nqmIncBs', usd(b.income)); setT('nqmInc', usd(b.monthly));
     var c1 = $('nqm1003'); if (c1) { var cm = cmp1003(b), cls = 'notice ' + cm.t; if (c1.className !== cls) c1.className = cls; if (c1.firstChild && c1.firstChild.innerHTML !== cm.h) c1.firstChild.innerHTML = cm.h; }
     var ck = $('nqmChecks'); if (ck) { var hh = NQM.bankChecks(b).map(function (c) { return '<div class="notice ' + c.t + '"><span>' + c.h + '</span></div>'; }).join(''); if (ck.__h !== hh) { ck.__h = hh; ck.innerHTML = hh; } }
@@ -10543,7 +10669,17 @@ window.__mtgcalcBridge = {
         '.nqm-checks{display:grid;gap:6px;margin-top:10px}.nqm-checks:empty{display:none}.nqm-checks .notice{margin:0}' +
         '.nqm-comf{margin-top:12px}#nqmComments{width:100%;min-height:64px;resize:vertical;font-family:inherit;font-size:13px;line-height:1.4}' +
         '.nqm-rules{margin-top:8px;font-size:12.5px}.nqm-rules summary{cursor:pointer;font-weight:600}.nqm-rules ul{margin:6px 0 0 18px;padding:0}' +
-        '@media (max-width:760px){.nqm-cmp{grid-template-columns:1fr}}';
+        '.nqm-fac{padding:8px 10px;border:1px solid var(--line,#d9e2ec);border-radius:8px;background:var(--calc-bg,#eef4fd);font-weight:800;font-family:var(--font-num,inherit)}.nqm-fac span{font-weight:500}' +
+        '.nqm-ft{margin-top:12px}.nqm-ft table{width:100%;min-width:560px}.nqm-ftcap{font-weight:600;font-size:13px;margin:0 0 6px}.nqm-ft th.nqm-ftg{text-align:center}.nqm-ft tbody th{text-align:left;font-weight:600;width:30%;white-space:normal;text-transform:none;letter-spacing:0;font-size:13px}.nqm-ft td{padding:4px}' +
+        '.nqm-fc{all:unset;box-sizing:border-box;display:grid;gap:1px;width:100%;padding:6px 10px;border-radius:8px;border:1px solid var(--line,#d9e2ec);text-align:right;cursor:pointer;transition:background-color .14s ease-out,border-color .14s ease-out,transform .09s ease-out}' +
+        '.nqm-fc b{font-size:14px}.nqm-fc span{font-size:12px;opacity:.78;font-family:var(--font-num,inherit)}.nqm-fc:hover{border-color:var(--accent,#3b82f6)}.nqm-fc:active{transform:scale(.97)}' +
+        '.nqm-fc:focus-visible{outline:2px solid var(--accent,#3b82f6);outline-offset:2px}.nqm-fc.on{background:var(--accent,#3b82f6);border-color:var(--accent,#3b82f6);color:#fff}.nqm-fc.on span{opacity:.92}' +
+        '.nqm-ft p{margin:6px 0 0}.nqm-req{margin-top:10px;font-size:13px}.nqm-req summary{cursor:pointer;font-weight:600}.nqm-req .grid{margin-top:8px}' +
+        '.nqm-docs{border:1px solid var(--line,#d9e2ec);border-radius:8px;margin:10px 0;padding:6px 12px 10px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 14px}' +
+        '.nqm-docs legend{font-weight:600;padding:0 4px}.nqm-docs label{display:flex;gap:7px;align-items:center;cursor:pointer}' +
+        '#nqmExc{width:100%;min-height:48px;resize:vertical;font-family:inherit;font-size:13px;line-height:1.4}' +
+        '@media (prefers-reduced-motion:reduce){.nqm-fc{transition:none}.nqm-fc:active{transform:none}}' +
+        '@media (max-width:760px){.nqm-cmp{grid-template-columns:1fr}.nqm-docs{grid-template-columns:1fr}.nqm-ft table{min-width:0}.nqm-ft tbody th{font-size:11px;padding:4px}.nqm-fc{padding:5px 6px}.nqm-fc b{font-size:13px}.nqm-fc span{font-size:11px}}';
       document.head.appendChild(st); }
     return true;
   }
@@ -10657,7 +10793,7 @@ window.__mtgcalcBridge = {
     if (q.bank.use && b) out.push(dp({pageTitle: 'Bank Statement Income — ' + b.months + ' months', title: 'Non-QM Bank Statement Income' + (q.bank.bankName ? ' · ' + esc(q.bank.bankName) : '') + (q.bank.acct ? ' · account ' + esc(q.bank.acct) : ''), rows: [
       ['Total period deposits', b.months + ' statements', usd(b.gross)], ['Less: excluded large deposits', '', '− ' + usd(b.large)], ['Less: excluded other deposits', 'transfers, loan proceeds, refunds and other non-business deposits', '− ' + usd(b.inel)],
       ['Less: additional excluded deposits', '', '− ' + usd(b.add)], ['Total eligible deposits', '', usd(b.total)],
-      ['Average eligible deposits', usd(b.total) + ' ÷ ' + b.months, usd(b.avg)], ['Less: expense ratio', NQM.METHODS[q.bank.method] + (q.bank.method === 'personal' ? '' : ' · ' + pct(b.ratio)), '− ' + usd(b.expense)],
+      ['Average eligible deposits', usd(b.total) + ' ÷ ' + b.months, usd(b.avg)], ['Less: expense ratio', NQM.METHODS[q.bank.method] + (q.bank.method === 'personal' ? '' : ' · ' + pct(b.ratio)) + (b.factor != null ? ' · from the table: ' + NQM.BIZ[b.bizType].toLowerCase() + ', ' + b.staff + ' full-time employees / contractors' : ''), '− ' + usd(b.expense)],
       ['Ownership', pct(b.own), ''], ['Income from bank statements', '', usd(b.income)]].concat(b.f1003 ? [['Initial monthly income from 1003', 'qualifying income is the lower of the two', usd(b.f1003)]] : [])
       .concat([['NSF / overdraft items', b.nsf + ' in ' + b.months + ' months', ''], ['Qualifying monthly income', '', usd(b.monthly)]]),
       total: b.monthly, totalLabel: 'Bank Statement Qualifying Income', note: '<b>How this was calculated.</b> Each statement\'s total deposits, less the excluded large, other and additional deposits, are averaged over the ' + b.months + ' statements, reduced by the expense ratio and multiplied by the ownership percentage' + (b.f1003 ? '; qualifying income is the lower of that and the income on the initial 1003' : '') + '.' + (b.errors ? ' <b>' + b.errors + ' error' + (b.errors === 1 ? '' : 's') + ' in the periods.</b>' : '')}));
@@ -10696,10 +10832,22 @@ window.__mtgcalcBridge = {
     w.__nqm = true; window.buildReportPages = w; try { (0, eval)('buildReportPages = window.buildReportPages'); } catch (e) {}
     return true;
   }
+  /* 57.53: a link straight to the calculator - income-calculator.html#bank opens Other Income with the bank statement calculator
+     (adding it to the file if it is not there yet); #tab=nqm still opens the Non-QM section */
+  function deepLink() {
+    if (!/^#(bank|nqm-bank)$/i.test(String(location.hash || '')) && !/[?&]tab=(bank|nqm-bank)(&|$)/i.test(String(location.search || ''))) return;
+    var q = state(); if (!q || typeof window.switchTab !== 'function') return;
+    window.switchTab('other');
+    setTimeout(function () { if (!q.shown.bank) NQM.add('bank'); else { NQM.render(); var c = $('nqmCard-bank'); if (c && c.scrollIntoView) c.scrollIntoView({block: 'start'}); } }, 120);
+  }
+  /* 57.53: a jump to a card (this link, Add, Search) stops below the sticky top bar instead of under it */
+  function scrollPad() { var h = document.querySelector('header.appbar'), cs = h && getComputedStyle(h), px = cs && (cs.position === 'sticky' || cs.position === 'fixed') ? Math.round(h.getBoundingClientRect().height) + 10 : 0;
+    document.documentElement.style.scrollPaddingTop = px ? px + 'px' : ''; }
+  var padT = 0; window.addEventListener('resize', function () { clearTimeout(padT); padT = setTimeout(scrollPad, 150); });
   var tries = 0, t = setInterval(function () {
     var ok = buildTab() && wrapTotals() && wrapSwitch() && wrapRecalc() && wrapReport();
     vaBase();
-    if (ok && state()) { guides(); NQM.render(); window.RECALC && window.RECALC(); clearInterval(t); }
+    if (ok && state()) { guides(); NQM.render(); window.RECALC && window.RECALC(); clearInterval(t); scrollPad(); deepLink(); }
     else if (++tries > 200) clearInterval(t);
   }, 60);
 })();
@@ -10935,7 +11083,7 @@ window.__mtgcalcBridge = {
   /* -------------------------------------------------- W-2 & Salary first */
   function openW2() {
     var q = new URLSearchParams(location.search);
-    if (q.get('tab') || q.get('ocr') || q.get('mtdoc')) return;            /* a link asked for another tab */
+    if (q.get('tab') || q.get('ocr') || q.get('mtdoc') || /^#(tab=|bank$|nqm-bank$)/i.test(location.hash)) return;   /* a link asked for another tab (57.53: #tab=..., #bank) */
     if (typeof window.switchTab !== 'function') return;
     var active = document.querySelector('#tabbar .tab.active');
     if (!active || active.dataset.tab !== 'w2') window.switchTab('w2');
