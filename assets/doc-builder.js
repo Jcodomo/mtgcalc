@@ -140,8 +140,12 @@
     '#mtB .mb-prev iframe{flex:1;border:0;width:100%;background:#7b8394}',
     '#mtB fieldset{border:1px solid #1c3a66;border-radius:11px;padding:10px 12px 12px;margin:0 0 12px}#mtB legend{padding:0 6px;font-weight:700;font-size:12.5px;color:#9fc4ff;letter-spacing:.02em}',
     '#mtB .g{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}#mtB .g3{grid-template-columns:1fr 1fr 1fr}#mtB .w{grid-column:1/-1}',
-    '#mtB label.f{display:grid;gap:3px;font-size:11.5px;font-weight:600;color:#9db0c8;min-width:0}',
-    '#mtB input[type=text],#mtB input[type=date],#mtB input:not([type]),#mtB select,#mtB textarea{box-sizing:border-box;width:100%;min-width:0;padding:7px 9px;border-radius:8px;border:1px solid #23446f;background:#041026;color:#eef4ff;font:500 13.5px/1.3 inherit}',
+    '#mtB label.f{display:grid;align-content:end;gap:3px;font-size:11.5px;font-weight:600;color:#9db0c8;min-width:0}',   /* a longer label beside it lifts the text, not the box: boxes in a row keep their height and line up */
+    '#mtB input[type=text],#mtB input[type=date],#mtB input:not([type]),#mtB select,#mtB textarea{box-sizing:border-box;width:100%;min-width:0;padding:7px 9px;border-radius:8px;border:1px solid #23446f;background:#041026;color:#eef4ff}',
+    /* the fields' font, at no specificity: a page that sets its own (Full Suite: the page font) keeps it, and a page that sets
+       none gets the panel's font instead of the browser's Arial and monospace. (It was 'font:500 13.5px/1.3 inherit', which
+       browsers drop as a whole - inherit is not allowed inside the shorthand.) */
+    ':where(#mtB input,#mtB select,#mtB textarea){font-family:inherit;font-size:13.5px}',
     '#mtB textarea{min-height:64px;resize:vertical}#mtB input:focus,#mtB select:focus,#mtB textarea:focus{outline:2px solid #5aa2ff;outline-offset:0;border-color:#5aa2ff}',
     '#mtB .ck{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:#dfe8f7;font-weight:500;cursor:pointer}#mtB .ck input{margin-top:3px;accent-color:#5aa2ff}',
     '#mtB .btn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;border:1px solid #2b5590;font-weight:600;font-size:12.5px;cursor:pointer;color:#dfe8f7;position:relative;overflow:hidden;white-space:nowrap}',
@@ -2728,7 +2732,7 @@
       var L = voeLines(voeWords(pg)); if (!L.length) return false;
       var A = function (p) { return voeAnchor(L, p); }, a9 = A('applicantsdateofemployment'), a12 = A('currentgrossbasepay');
       if (!a9 && !a12) return false;
-      var mh = L.mh, gap = mh * 0.6, under = function (a) { return a.y + a.h * 0.75; }, a10 = A('presentposition'), a13 = A('formilitarypersonnel'), a12b = A('grossearnings') || A('12bgross'), a15 = A('ifpaidhourly'), a16 = A('nextpayincrease'), a20 = A('remarks');
+      var mh = L.mh, gap = mh * 0.6, under = function (a) { return a.y + a.h * 0.75; }, a10 = A('presentposition'), a13 = A('formilitarypersonnel'), a12b = A('grossearnings') || A('12bgross'), a15 = A('ifpaidhourly') || A('paidhourly') || A('averagehoursperweek'), a16 = A('nextpayincrease'), a20 = A('remarks');
       var words = function (x0, x1, y0, y1) { var ws = []; L.forEach(function (l) { var c = l.y + l.h / 2; if (c < y0 || c >= y1) return; l.words.forEach(function (w) { if (w.x >= x0 && w.x < x1) ws.push(w); }); }); return ws; };
       o = {form: !!a12, page: pi};
       if (a9) { var d9 = voeBox(L, -1e9, a10 ? a10.x - gap : a9.x + mh * 20, under(a9), a12 ? a12.y - 1 : under(a9) + mh * 3).join(' ').match(/\b\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}\b/); if (d9) o.hireDate = voeIso(d9[0].replace(/[\-.]/g, '/')); }
@@ -2751,28 +2755,41 @@
         var cols = [aY.x].concat(L[aY.li].words.filter(function (w) { return /^past$/i.test(w.s) && w.x > aY.x + mh && w.x < xR; }).map(function (w) { return w.x; })).slice(0, 3), rows = [];
         L.forEach(function (l) { var c = l.y + l.h / 2; if (c <= aY.y + aY.h || c >= yE) return; var lab = l.words.filter(function (w) { return w.x < aY.x - gap; }).map(function (w) { return w.s; }).join(' ');
           var k = /^base/i.test(lab) ? 'base' : /^over\s*time/i.test(lab) ? 'ot' : /^commission/i.test(lab) ? 'comm' : /^bonus/i.test(lab) ? 'bonus' : /^total/i.test(lab) ? 'total' : ''; if (k) rows.push({k: k, c: c}); });
-        var MONEY = /^\$?\d{1,3}(?:,\d{3})*\.\d{2}$|^\$?\d{1,3}(?:,\d{3})+$/, earn = {}, n = 0, tot = {};
-        if (rows.length) words(aY.x - mh * 2.5, xR, aY.y + aY.h, yE).forEach(function (w) {
+        var MONEY = /^\$?\d{1,3}(?:,\d{3})*\.\d{2}$|^\$?\d{1,3}(?:,\d{3})+$/, earn = {}, n = 0, tot = {}, amb = [];
+        if (rows.length) words(aY.x - mh * 2.5, xR, aY.y + aY.h, yE).forEach(function (w0) {
+          /* 57.50: as OCR reads a scan - a dot for a thousands comma ("56.900.00"), and a first digit read as a sign ("§1,200.00"
+             for 61,200.00): the sign is kept apart, and the column's 12B total decides below which digit, if any, it was */
+          var sv = String(w0.s).replace(/\.(?=\d{3}[.,])/g, ',');
+          if (/^[§S]\d/.test(sv)) sv = sv.slice(1);
+          var w = {s: sv, x: w0.x, y: w0.y, w: w0.w, h: w0.h};
           if (!MONEY.test(w.s)) return; var c = w.y + w.h / 2, best = null;
           rows.forEach(function (r) { if (!best || Math.abs(r.c - c) < Math.abs(best.c - c)) best = r; });
           if (!best || Math.abs(best.c - c) > mh * 1.6) return;
           var ci = 0; cols.forEach(function (x, q) { if (w.x + mh * 1.5 >= x) ci = q; });
           var col = ['y1', 'y2', 'y3'][ci]; if (best.k === 'total') { if (!tot[col]) tot[col] = N(w.s); return; }
-          earn[col] = earn[col] || {}; if (!earn[col][best.k]) { earn[col][best.k] = N(w.s); n++; }
+          earn[col] = earn[col] || {}; if (!earn[col][best.k]) { earn[col][best.k] = N(w.s); n++; if (/^[§$S]\d/.test(String(w0.s))) amb.push({col: col, k: best.k, s: String(w.s).replace(/^\$/, '')}); }
+        });
+        amb.forEach(function (a) {
+          var t = tot[a.col], E = earn[a.col]; if (!t || !E) return;
+          var sum = Object.keys(E).reduce(function (q, k) { return q + (E[k] || 0); }, 0); if (Math.abs(sum - t) < 0.005) return;
+          [6, 5, 8, 9, 3, 1].some(function (d) { var v = N(d + a.s); if (Math.abs(sum - E[a.k] + v - t) < 0.005) { E[a.k] = v; return true; } return false; });
         });
         if (n) o.earn = earn; if (Object.keys(tot).length) o.tot = tot;
-        var th = null; L.forEach(function (l) { l.words.forEach(function (w) { if (!th && /^thru$/i.test(w.s) && w.y > aY.y && w.y < yE) th = w; }); });
-        if (th) { var dd = words(th.x, xR, th.y - mh * 1.2, th.y + mh * 2).filter(function (w) { return /^\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}$/.test(w.s); })[0]; if (dd) o.thru = voeIso(dd.s.replace(/[\-.]/g, '/')); }
+        /* 57.50: "Thru" as OCR reads it ("Thry", "Thm"), and its date small enough that a slash reads as a 1 ("11/2012026") */
+        var th = null; L.forEach(function (l) { l.words.forEach(function (w) { if (!th && /^th(?:r[uvy]|m)$/i.test(w.s) && w.y > aY.y && w.y < yE) th = w; }); });
+        if (th) { var dd = words(th.x, xR, th.y - mh * 1.2, th.y + mh * 2).map(function (w) { return voeDateFix(w.s); }).filter(function (v) { return /^\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}$/.test(v); })[0]; if (dd) o.thru = voeIso(dd.replace(/[\-.]/g, '/')); }
       }
       if (a15) { var h = voeBox(L, a15.x - mh * 2.5, 1e9, under(a15), a16 ? a16.y - 1 : under(a15) + mh * 3).join(' ').match(/(?:^|\s)(\d{1,2}(?:\.\d{1,2})?)(?=\s|$)/); if (h && +h[1] > 0 && +h[1] <= 80) o.hours = +h[1]; }
       /* 57.48: the rest of the VOE, for the job's notes and the checks (none of it is printed on the request): items 10 and 11,
          13 (military pay), 14 (whether overtime and bonus will continue), 16 to 19 (pay increases), 20 (remarks), Part III (a
          previous job) and Part IV (who completed it, the date, and whether the signature box has anything in it) */
-      var tx = function (x0, x1, y0, y1) { return voeBox(L, x0, x1, y0, y1).join(' ').replace(/\s+/g, ' ').trim(); };
+      var tx = function (x0, x1, y0, y1) { return voeBox(L, x0, x1, y0, y1).join(' ').replace(/(^|\s)[|\u00a6]+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim(); };   /* 57.50: a box's rule read as "|" is not part of its value */
       var dt = function (s) { var m = String(s).match(/\b\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}\b/); return m ? voeIso(m[0].replace(/[\-.]/g, '/')) : ''; };
       var Aafter = function (p, y) { var M = L.filter(function (l) { return l.y > y; }); M.mh = L.mh; return voeAnchor(M, p); };
       var val = function (s) { return String(s || '').replace(/^(?:pay\s+)?increase\b[:\s]*/i, '').trim().slice(0, 140); };
-      var a11 = A('probabilityofcontinued'), a14 = A('ifovertimeorbonus'), a17 = A('projectedamountofnext'), a18 = A('dateofapplicantslastpay'), a19 = A('amountoflastpay');
+      /* 57.50: OCR reads item 14's "If" as "1f" - the label's next words find it, moved back to where "If" starts */
+      var a14o = A('overtimeorbonus'), a14 = A('ifovertimeorbonus') || (a14o ? {x: a14o.x - mh * 1.4, y: a14o.y, h: a14o.h, li: a14o.li} : null);
+      var a11 = A('probabilityofcontinued'), a17 = A('projectedamountofnext'), a18 = A('dateofapplicantslastpay'), a19 = A('amountoflastpay');
       var aIII = A('verificationofpreviousemployment'), aIV = A('authorizedsignature'), y12 = a12 ? a12.y : a13 ? a13.y : a14 ? a14.y : null;
       if (a10 && y12 != null) { o.position = tx(a10.x - mh * 0.5, a11 ? a11.x - gap : a10.x + mh * 16, under(a10), y12 - 1);
         if (a11) o.probability = tx(a11.x - mh * 0.5, 1e9, under(a11), y12 - 1).replace(/^employment\b\s*/i, ''); }
@@ -2784,11 +2801,16 @@
         if (mil.length) o.mil = mil;
       }
       if (a14) {
-        var y14e = a15 ? a15.y - 1 : a14.y + mh * 6, x14 = a14.x - mh; o.cont = {}; o.cb = {};
+        /* 57.50: its rows start under the item's number ("14."), which is left of the label's first word */
+        var n14 = (L[a14.li] ? L[a14.li].words : []).filter(function (w) { return /^14\.?$/.test(w.s) && w.x < a14.x && a14.x - w.x < mh * 4; })[0];
+        var y14e = a15 ? a15.y - 1 : a14.y + mh * 6, x14 = n14 ? n14.x - mh * 0.5 : a14.x - mh * 2.2; o.cont = {}; o.cb = {};
         L.forEach(function (l) { var c = l.y + l.h / 2; if (c <= a14.y + a14.h * 0.5 || c >= y14e) return; var ws = l.words.filter(function (w) { return w.x >= x14; }); if (!ws.length) return;
-          var k = /^overtime$/i.test(ws[0].s) ? 'ot' : /^bonus$/i.test(ws[0].s) ? 'bonus' : ''; if (!k) return;
-          var yes = ws.filter(function (w) { return /^yes$/i.test(w.s); })[0], no = ws.filter(function (w) { return /^no$/i.test(w.s); })[0]; if (!yes || !no) return;
-          var mark = function (lo, hi) { return ws.some(function (w) { return w.x > lo && w.x < hi && /^[xX\u2713\u2714\u2612\u2611\u2717]$/.test(w.s); }); };
+          /* 57.50: the row's words as OCR reads a photo - "ovetime", "[Jves" (an empty box run into "Yes"), "[Ono" - each Yes and No
+             kept at where its own letters start */
+          var k = /^ove?r?time$/i.test(ws[0].s) ? 'ot' : /^b[o0]nus$/i.test(ws[0].s) ? 'bonus' : ''; if (!k) return;
+          var at = function (re) { var w = ws.filter(function (q) { return q.s.length <= 6 && re.test(q.s); })[0]; if (!w) return null; var i = w.s.search(re), n = w.s.length || 1; return i > 0 ? {s: w.s.slice(i), x: w.x + w.w * i / n, y: w.y, w: w.w * (n - i) / n, h: w.h} : w; };
+          var yes = at(/[yv]es$/i), no = at(/no$/i); if (!yes || !no || no.x <= yes.x) return;
+          var mark = function (lo, hi) { return ws.some(function (w) { return w.x > lo && w.x < hi && /^[\[(|lIKBE8]?[xX\u2713\u2714\u2612\u2611\u2717][xX\])|lI]?$/.test(w.s); }); };   /* "[X]", "xX", "KX", "BX" too */
           if (mark(ws[0].x + ws[0].w * 0.5, yes.x)) o.cont[k] = 'yes'; else if (mark(yes.x + yes.w * 0.5, no.x)) o.cont[k] = 'no';
           else o.cb[k] = [yes, no].map(function (w, q) { return {val: q ? 'no' : 'yes', x: w.x - w.h * 1.9, y: w.y - w.h * 0.3, w: w.h * 1.6, h: w.h * 1.4}; }); });
       }
@@ -2812,7 +2834,9 @@
         if (b25) pv.position = tx(b25.x - mh * 0.5, 1e9, under(b25), yIVt);
         if (pv.hired || pv.left || pv.pay || pv.reason || pv.position) o.prev = pv;
       }
-      var a26 = A('signatureofemployer');
+      /* 57.50: a signature written across item 26's label hides its end ("Signature of Emp"): its number and first words do */
+      var a26 = A('signatureofemployer') || A('26signatureof') || (aIV ? Aafter('signatureof', aIV.y) : null);
+      if (a26) for (var li26 = 0; li26 < L.length; li26++) if (L[li26].y === a26.y) { a26.li = li26; break; }
       if (a26) {
         var a27 = Aafter('titlepleaseprintortype', a26.y - 2) || Aafter('title', a26.y - 2), d28 = L[a26.li].words.filter(function (w) { return /^date$/i.test(w.s) && w.x > (a27 ? a27.x : a26.x + mh * 10); })[0];
         var a29 = Aafter('printortypenamesigned', a26.y + 1) || Aafter('namesigned', a26.y + 1), a30 = Aafter('phoneno', a26.y + 1), foot = Aafter('fanniemaeform1005', a26.y + 1);
@@ -2834,14 +2858,16 @@
   }
   /* 57.47: 12A's period from the box with ink in it, when the form draws its X instead of typing one (a PDF with a text layer) */
   function voeTick(f, rd, p2) {
-    if (!p2 || rd.how !== 'pdf' || !window.MTDocs || !MTDocs.inkAt) return Promise.resolve();
+    if (!p2 || (rd.how !== 'pdf' && rd.how !== 'ocr') || !window.MTDocs || !MTDocs.inkAt) return Promise.resolve();
+    /* 57.50: read with OCR, the boxes are in the page's own pixels (inkAt looks at the very picture the words came from) */
+    var fw = rd.how === 'ocr' ? ((rd.pages || [])[p2.page] || {}).w : undefined; if (rd.how === 'ocr' && !fw) return Promise.resolve();
     var GR = [];
     if (!p2.freq && !p2.other && p2.boxes) GR.push({k: 'freq', r: p2.boxes});
     ['ot', 'bonus'].forEach(function (k) { if (p2.cb && p2.cb[k] && p2.cont && !p2.cont[k]) GR.push({k: k, r: p2.cb[k]}); });
     if (p2.sigGrid && p2.iv) GR.push({k: 'sig', r: p2.sigGrid});
     if (!GR.length) return Promise.resolve();
     var all = []; GR.forEach(function (g) { g.at = all.length; all = all.concat(g.r); });
-    return MTDocs.inkAt(f, p2.page + 1, all).then(function (ink) {
+    return MTDocs.inkAt(f, p2.page + 1, all, fw).then(function (ink) {
       if (!ink || ink.length < all.length) return;
       GR.forEach(function (g) {
         var v = ink.slice(g.at, g.at + g.r.length);
@@ -2949,8 +2975,19 @@
   }
   /* an Income Calculator worksheet read as text (a PDF, a screenshot or its Excel export): each Employment Record, and the totals */
   var VOE_MNAME = [[/YTD\s*\+\s*12\s*Mos\.?/i, 'ytd12'], [/YTD\s*\+\s*24\s*Mos\.?/i, 'ytd24'], [/Base\s*Pay/i, 'current'], [/Custom\s*Override/i, 'custom'], [/N\s*\/\s*A/i, 'none'], [/YTD/i, 'ytd']];
+  /* 57.50: a date as OCR reads a small one - a slash read as 1 or 7 ("11/2012026", "1172012026"), a 1 read as l or | - put
+     back when what is left is a real month, day and year; anything else is left as it was */
+  function voeDateFix(s) {
+    var t = String(s || '').replace(/[|lI]/g, '1'), m, ok = function (mo, d, y) { return +mo >= 1 && +mo <= 12 && +d >= 1 && +d <= 31 && +y >= 1950 && +y <= 2100; };
+    if (/^\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}$/.test(t)) return t;
+    if ((m = t.match(/^(\d{1,2})[\/\-.](\d{1,2})[17](\d{4})$/)) && ok(m[1], m[2], m[3])) return m[1] + '/' + m[2] + '/' + m[3];
+    if ((m = t.match(/^(\d{1,2})[17](\d{1,2})[\/\-.](\d{4})$/)) && ok(m[1], m[2], m[3])) return m[1] + '/' + m[2] + '/' + m[3];
+    if ((m = t.match(/^(\d{2})[17](\d{2})[17](\d{4})$/)) && ok(m[1], m[2], m[3])) return m[1] + '/' + m[2] + '/' + m[3];
+    return String(s || '');
+  }
   function voeIso(s) {
     s = String(s || '').trim(); var m;
+    if (/^\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{3}$/.test(s)) return '';   /* 57.50: a three-figure year is a date cut off or misread */
     if (/^\d{5}(\.\d+)?$/.test(s)) { var d = new Date(Date.UTC(1899, 11, 30) + Math.round(+s) * 86400000); return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2); }
     if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) return m[0];
     var p = parseDate(s); return p ? iso(p) : '';
@@ -3567,8 +3604,8 @@
         (s.style === 'cover' ? '<fieldset><legend>Cover letter</legend><div class="g">' + field(b, 'dueBy', 'Please return it by (optional)', {type: 'date', ph: 'Blank leaves the date out'}) + field(b, 'returnVia', 'Return it by', {list: ['fax or email', 'email', 'fax', 'mail', 'fax, email or mail']}) +
           field(b, 'coverText', 'Letter wording - blank keeps the standard text; {applicant}, {employer} and {lender} fill in the names', {type: 'textarea', wide: 1, rows: 6, ph: B.voe.body(s, arr[0], true)}) + '</div></fieldset>' : '') +
         '<fieldset><legend>Form</legend>' + field(b, 'oPrivacy', 'Privacy Act notice at the top', {type: 'check', wide: 1}) + field(b, 'oInstr', 'Instructions - who completes which part, and that the form goes straight back to the lender', {type: 'check', wide: 1}) + field(b, 'oCertify', 'Your certification that the form was sent straight to the employer (under items 1 and 2)', {type: 'check', wide: 1}) +
-          field(b, 'oFill', 'Boxes the employer can type into in Download PDF - Parts II to IV stay blank for the employer to fill in; item 26 is left for their signature', {type: 'check', wide: 1}) +
-        '<div class="g" style="margin-top:8px">' + field(b, 'footerLeft', 'Footer, left', {ph: 'Request for Verification of Employment'}) + field(b, 'footerRight', 'Footer, right - blank prints the form number; a second line goes under it', {type: 'textarea', rows: 2, ph: VOE_FOOT}) + '</div></fieldset>';
+          field(b, 'oFill', 'Fillable PDF - the employer types Parts II to IV into Download PDF and signs item 26 themselves', {type: 'check', wide: 1}) +
+        '<div class="g" style="margin-top:8px">' + field(b, 'footerLeft', 'Footer, left', {type: 'textarea', rows: 2, ph: 'Request for Verification of Employment'}) + field(b, 'footerRight', 'Footer, right - blank prints the form number; a second line goes under it', {type: 'textarea', rows: 2, ph: VOE_FOOT}) + '</div></fieldset>';
     },
     side: function () {
       var s = drafts.voe, el = $('mtBvoe'); if (!el) return; var L = s.reqs || [], miss = [], blank = function (v) { return !String(v || '').trim(); };
@@ -4582,7 +4619,10 @@
     }
     if (x1 - x0 < 6 * pt || y1 - y0 < 5 * pt) return null;
     var h = (y1 - y0) * k;
-    return {t: 'field', name: name, kind: kind, ml: ml, x: X(x0), y: Y(y0), w: (x1 - x0) * k, h: h, fs: ml ? 9 : Math.max(6, Math.min(9, h * 0.72))};
+    /* 57.50: 7 point at the least (6 was hard to read once scanned), and no bigger than lets a date or a figure ("11/20/2026",
+       "000,000.00") fit across the box - a program types at the field's own size and cuts off what does not fit */
+    var wp = (x1 - x0) * k, fs = ml ? 9 : Math.max(7, Math.min(9, h * 0.8)); if (!ml && kind === 'text') fs = Math.max(5.5, Math.min(fs, (wp - 4) / 5.7));
+    return {t: 'field', name: name, kind: kind, ml: ml, x: X(x0), y: Y(y0), w: wp, h: h, fs: Math.round(fs * 10) / 10};
   }
   function ffOps(pg) {
     var R = pg.getBoundingClientRect(), k = 612 / R.width, X = function (x) { return (x - R.left) * k; }, Y = function (y) { return (y - R.top) * k; };
@@ -4592,9 +4632,29 @@
   function pdfField(out, o, top) {
     var A = window.jspdf || {}, F;
     try {
-      if (o.kind === 'box') { if (!A.AcroFormCheckBox) return; F = new A.AcroFormCheckBox(); F.caption = '8'; F.appearanceState = 'Off'; }
-      else { if (!A.AcroFormTextField) return; F = new A.AcroFormTextField(); F.multiline = !!o.ml; F.fontSize = o.fs; F.value = ''; }
+      if (o.kind === 'box') {
+        if (!A.AcroFormCheckBox) return; F = new A.AcroFormCheckBox(); F.caption = '8'; F.appearanceState = 'Off';
+        /* 57.50: unticked means Off - jsPDF saves every box as "On", and a program that fills or flattens the form (Acrobat, an
+           e-signature service, pdf-lib) then ticks them all - and each state has its own look, drawn with lines, not a font
+           glyph: On an X inside the box, Off nothing */
+        F.value = 'Off';
+        var AP = A.AcroFormAppearance && A.AcroFormAppearance.CheckBox;
+        if (AP && AP.OffPushDown) {
+          var look = function (on) { return function (fo) { var x = AP.OffPushDown(fo), w = o.w, h = o.h, m = Math.max(1, Math.min(w, h) * 0.18), f = function (v) { return (Math.round(v * 100) / 100).toFixed(2); };
+            x.stream = on ? 'q 0 G 1 w 1 J ' + f(m) + ' ' + f(m) + ' m ' + f(w - m) + ' ' + f(h - m) + ' l S ' + f(m) + ' ' + f(h - m) + ' m ' + f(w - m) + ' ' + f(m) + ' l S Q' : 'q Q'; return x; }; };
+          F.appearanceStreamContent = {N: {On: look(true), Off: look(false)}};
+        }
+      } else {
+        if (!A.AcroFormTextField) return; F = new A.AcroFormTextField(); F.multiline = !!o.ml; F.fontSize = o.fs; F.value = '';
+        /* 57.50: jsPDF leaves a text field's font and size (/DA) out, so each program picks its own - item 20 came out huge and
+           12A tiny once typed into. Its field class is the only thing that hides /DA, so the field is written as a plain field
+           (it keeps /FT /Tx and its own flags) */
+        var base = Object.getPrototypeOf(A.AcroFormTextField.prototype); if (base) Object.setPrototypeOf(F, base);
+      }
       F.fieldName = o.name; F.Rect = [o.x, o.y - top, o.w, o.h]; out.addField(F);
+      /* the form's own font list and default text, for programs that look there for the fields' font */
+      var root = out.internal && out.internal.acroformPlugin && out.internal.acroformPlugin.acroFormDictionaryRoot;
+      if (root && !Object.prototype.hasOwnProperty.call(root, 'DR')) { Object.defineProperty(root, 'DR', {value: '2 0 R', enumerable: true, configurable: false}); root.DA = '/F1 9 Tf 0 g'; }
     } catch (e) {}
   }
   async function vectorPdf(J, pgs) {
@@ -4772,5 +4832,5 @@
     var lists = {commit: COMMIT_STYLES, addendum: ADD_STYLES, lease: LEASE_STYLES, estimate: EST_STYLES, pl: PL_STYLES, pay: PAY_STYLES, gift: GIFT_TYPES, lox: LOX_STYLES, cpa: CPA_STYLES, voe: VOE_STYLES, schc: [['analysis', 'Cash-flow analysis'], ['summary', 'One-page summary']]};
     return ORDER.map(function (k) { return {type: k, label: B[k].label, sub: B[k].sub, styles: lists[k] || []}; }).concat([{type: 'estimate', label: 'Contractor estimate sample scopes', sub: '', styles: [], presets: Object.keys(EST_PRESETS).map(function (k) { return [k, EST_PRESETS[k][0]]; })}]);
   }
-  window.MTBuild = {open: open, close: close, catalog: catalog, builders: B, drafts: function () { return drafts; }, parseApproval: parseApproval, parseContract: parseContract, parseCpaLetter: parseCpaLetter, file: file, transferTax: transferTax};
+  window.MTBuild = {open: open, close: close, catalog: catalog, builders: B, drafts: function () { return drafts; }, parseApproval: parseApproval, parseContract: parseContract, parseCpaLetter: parseCpaLetter, voePart2: voePart2, file: file, transferTax: transferTax};
 })();

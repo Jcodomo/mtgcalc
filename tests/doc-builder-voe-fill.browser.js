@@ -43,7 +43,7 @@ fire(q(0, 'appName'), 'Mary Sample'); fire(q(0, 'appAddr'), '12 Sample Lane'); f
 if (!(window.jspdf && window.jspdf.jsPDF)) await load('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
 
 // 1. the option, and the letter
-ok('the Form section has the fillable-PDF option, on', opt('oFill') && opt('oFill').checked && /Boxes the employer can type into/.test(text(opt('oFill').closest('label'))), opt('oFill') && text(opt('oFill').closest('label')));
+ok('the Form section has the fillable-PDF option, on', opt('oFill') && opt('oFill').checked && /^Fillable PDF - the employer types Parts II to IV into Download PDF and signs item 26 themselves$/.test(text(opt('oFill').closest('label'))), opt('oFill') && text(opt('oFill').closest('label')));
 fire(opt('style'), 'cover'); await sleep(700);
 ok('the cover letter says the PDF can be typed into', /You can type your answers into the PDF before you sign it\. Please do not send it through the applicant/.test(text(doc().querySelector('.pg'))), text(doc().querySelector('.pg')).slice(300, 700));
 fire(opt('style'), 'form'); await sleep(700);

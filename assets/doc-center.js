@@ -97,6 +97,34 @@
     return best;
   }
   var lastOcr = {pages: 0, blank: 0, how: '', err: ''};
+  /* 57.50: the pictures a file's words were read from (after levelling), so inkAt looks at the same page the words came from */
+  var seenPics = typeof WeakMap === 'function' ? new WeakMap() : null;
+  /* 57.50: a page photographed or scanned at a slight angle, turned level before OCR - its rows of words, and a form's rules,
+     then run straight across, so a figure stays on its label's line. The angle is the one (within 5 degrees) at which the dark
+     pixels fall into the sharpest rows; a page already level, or one with too little on it to tell, is left as it is. */
+  function level(img) {
+    try {
+      var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height; if (!w || !h) return img;
+      var s = Math.min(1, 1000 / w), sw = Math.max(1, Math.round(w * s)), sh = Math.max(1, Math.round(h * s)), c = document.createElement('canvas'); c.width = sw; c.height = sh;
+      var g = c.getContext('2d', {willReadFrequently: true}); g.fillStyle = '#fff'; g.fillRect(0, 0, sw, sh); g.drawImage(img, 0, 0, sw, sh);
+      var d = g.getImageData(0, 0, sw, sh).data, xs = [], ys = [], i, sum = 0;
+      for (i = 0; i < sw * sh; i++) sum += d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+      var cut = Math.min(150, sum / (sw * sh) - 60); if (cut < 40) return img;
+      for (var y = 0; y < sh; y++) for (var x = 0; x < sw; x++) { i = (y * sw + x) * 4; if (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 < cut) { xs.push(x - sw / 2); ys.push(y); } }
+      if (xs.length < 2000 || xs.length > sw * sh * 0.4) return img;
+      var rows = new Float64Array(sh * 2 + 200), score = function (deg) { var t = Math.tan(deg * Math.PI / 180), q, v = 0; rows.fill(0); for (q = 0; q < xs.length; q++) { var r = Math.round(ys[q] - xs[q] * t) + 100; if (r >= 0 && r < rows.length) rows[r]++; } for (q = 0; q < rows.length; q++) v += rows[q] * rows[q]; return v; };
+      var s0 = score(0), best = 0, bs = s0, a, cols = new Float64Array(sw + 1), cv = 0;
+      /* a page lying on its side (its lines run down the picture) is left for OCR's own turning */
+      for (i = 0; i < xs.length; i++) cols[Math.round(xs[i] + sw / 2)]++; for (i = 0; i < cols.length; i++) cv += cols[i] * cols[i];
+      if (cv * sw > s0 * sh) return img;
+      for (a = -5; a <= 5.001; a += 0.25) { var v = score(a); if (v > bs) { bs = v; best = a; } }
+      for (a = best - 0.25; a <= best + 0.251; a += 0.05) { var v2 = score(a); if (v2 > bs) { bs = v2; best = a; } }
+      if (Math.abs(best) < 0.15 || bs < s0 * 1.03) return img;
+      var out = document.createElement('canvas'); out.width = w; out.height = h; var o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, w, h);
+      o.imageSmoothingEnabled = true; o.imageSmoothingQuality = 'high'; o.translate(w / 2, h / 2); o.rotate(-best * Math.PI / 180); o.drawImage(img, -w / 2, -h / 2);
+      out.__levelled = best; return out;
+    } catch (e) { return img; }
+  }
   /* 57.35: every OCR shows the progress bar (assets/rapid-ocr.js), and reading the same pages again uses RapidOCR - the third
      time Tesseract again, and so on. The pages are recognised by a small grey thumbnail of each. */
   var SELF = (document.currentScript && document.currentScript.src) || '', kitP = null;
@@ -296,12 +324,19 @@
      text first; a scan, a drawn-only PDF or a picture is read with Tesseract, which gives the boxes. */
   /* 57.47: how much ink is inside each box on a PDF page (0 to 1), for check boxes a form draws instead of typing an X - the
      page is drawn as it prints (with its filled-in fields); rects are {x, y, w, h} in the page's own units, y from the top */
-  async function inkAt(file, pageNo, rects) {
-    var L = await pdfLib(); if (!L) return null;
-    var pdf = await L.getDocument({data: await file.arrayBuffer(), disableWorker: true}).promise;
-    if (pageNo < 1 || pageNo > pdf.numPages) return null;
-    var page = await pdf.getPage(pageNo), k = 3, vp = page.getViewport({scale: k}), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
-    try { await page.render({canvasContext: c.getContext('2d', {willReadFrequently: true}), viewport: vp, intent: 'print', background: 'rgb(255,255,255)'}).promise; } catch (e) { return null; }
+  async function inkAt(file, pageNo, rects, frameW) {
+    /* 57.50: frameW - the width of the page the rects were measured on (OCR words); without it the rects are PDF points */
+    var pics = seenPics && seenPics.get(file), c, k;
+    if (pics && pics[pageNo - 1]) {
+      var im = pics[pageNo - 1], iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height; c = document.createElement('canvas'); c.width = iw; c.height = ih;
+      var g0 = c.getContext('2d', {willReadFrequently: true}); g0.fillStyle = '#fff'; g0.fillRect(0, 0, iw, ih); g0.drawImage(im, 0, 0); k = frameW ? iw / frameW : 1;
+    } else {
+      var L = await pdfLib(); if (!L) return null;
+      var pdf = await L.getDocument({data: await file.arrayBuffer(), disableWorker: true}).promise;
+      if (pageNo < 1 || pageNo > pdf.numPages) return null;
+      var page = await pdf.getPage(pageNo), vp = page.getViewport({scale: 3}); c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; k = frameW ? c.width / frameW : 3;
+      try { await page.render({canvasContext: c.getContext('2d', {willReadFrequently: true}), viewport: vp, intent: 'print', background: 'rgb(255,255,255)'}).promise; } catch (e) { return null; }
+    }
     var g = c.getContext('2d', {willReadFrequently: true});
     return (rects || []).map(function (r) {
       var x0 = Math.max(0, Math.round(r.x * k)), y0 = Math.max(0, Math.round(r.y * k)), w = Math.min(c.width - x0, Math.round(r.w * k)), h = Math.min(c.height - y0, Math.round(r.h * k));
@@ -353,8 +388,9 @@
     } else if (/^image\//.test(type) || /\.(png|jpe?g|webp|gif|bmp|tiff?)$/i.test(name)) {
       images.push(await new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { rej(new Error('This image could not be opened.')); }; im.src = URL.createObjectURL(file); }));
     } else return {pages: [], text: await file.text(), how: 'text'};
+    images = images.map(level); if (seenPics) seenPics.set(file, images);
     var out = await ocr(images.map(unruled), prog, false, {engine: 'tesseract', title: 'Reading ' + (name || 'the picture')});
-    return {pages: (lastOcr.boxes || []).filter(Boolean), text: ocrFix(out), how: 'ocr'};
+    return {pages: (lastOcr.boxes || []).filter(Boolean), text: ocrFix(out), how: 'ocr', levelled: images.map(function (m) { return m.__levelled || 0; })};
   }
   /* a form's ruled lines taken out before OCR (runs of dark pixels far longer than any letter stroke), so a figure typed on a
      line or against a box edge reads as itself - the page keeps its size, so word positions stay where they were */
