@@ -15,10 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,5 +31,15 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
+  # The deploy runs in its own job, once the upload has finished. In one job the deploy step sometimes looked for
+  # the upload a second before GitHub had registered it and found nothing, and re-running that job uploaded a
+  # second copy, which the deploy then refused. A failed deploy job can now be re-run on its own.
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
