@@ -63,11 +63,12 @@
     });
     document.body.appendChild(nav);
     // Hide while scrolling down so it never sits over a field; show on scroll up or at the end.
-    let last = window.scrollY, ticking = false;
+    let last = null, ticking = false;   /* 57.54: read on the first scroll, not while mounting (that forced an early layout of the page) */
     window.addEventListener('scroll', () => {
       if (ticking) return; ticking = true;
       requestAnimationFrame(() => {
         const y = window.scrollY, atEnd = y + innerHeight >= document.documentElement.scrollHeight - 80;
+        if (last === null) last = y;
         if (Math.abs(y - last) > 6) { nav.classList.toggle('mtgcalc-away', y > last && y > 120 && !atEnd); last = y; }
         ticking = false;
       });

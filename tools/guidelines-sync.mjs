@@ -31,6 +31,14 @@ R('<span class="sub">Fannie Mae &middot; Freddie Mac &middot; FHA &middot; VA &m
 // the dock and Ctrl+K search of the rest of the suite
 s = s.replace(/<\/body>\s*<\/html>\s*$/, '<script src="assets/workflow-ui.js?v=' + VER + '"></script>\n<script src="assets/mt-search.js?v=' + VER + '"></script>\n</body>\n</html>\n');
 if (!/workflow-ui\.js/.test(s)) throw new Error('could not add the dock');
+// 57.54: the MiniLM model loads with the first question, not with every visit (the app's own text, edited exactly)
+s = s.replace(/\r\n/g, '\n');
+R("  const go2=()=>{ if(!(window.GL&&GL.sem)) add('semantic.js',()=>{ semLoad(); stats(); again(); });\n    if(miniOn()&&!FE&&MSTATE!=='loading'){ MSTATE='loading'; stats(); const m=()=>{ if(miniLoad()) modelLoad().then(()=>{ stats(); again(); }); else { MSTATE='off'; stats(); } }; if(window.GL&&GL.mini) m(); else add('minilm.js',m); } };\n  (window.requestIdleCallback||((cb)=>setTimeout(cb,600)))(go2,{timeout:2500}); }\n",
+  "  const mini=()=>{ if(miniOn()&&!FE&&MSTATE!=='loading'){ MSTATE='loading'; stats(); const m=()=>{ if(miniLoad()) modelLoad().then(()=>{ stats(); again(); }); else { MSTATE='off'; stats(); } }; if(window.GL&&GL.mini) m(); else add('minilm.js',m); } };\n  /* 57.54: the MiniLM model and its runtime (about 16 MB, and a second of work on a phone) load with the first question - typed,\n     a most-asked question or a topic - not with every visit; the meaning search built from the guides answers until then */\n  const go2=()=>{ if(!(window.GL&&GL.sem)) add('semantic.js',()=>{ semLoad(); stats(); again(); }); whenAsked(mini,now); };\n  (window.requestIdleCallback||((cb)=>setTimeout(cb,600)))(go2,{timeout:2500}); }\nfunction whenAsked(fn,now){ if(now||whenAsked.done||$('#q').value.trim()){ whenAsked.done=1; return fn(); } whenAsked.fn=fn; if(whenAsked.armed) return; whenAsked.armed=1;\n  const on=(e)=>{ if(whenAsked.done) return; if(e.type==='input'?e.target.id!=='q':!(e.target.closest&&e.target.closest('[data-faq],[data-q]'))) return; whenAsked.done=1; whenAsked.fn(); };\n  document.addEventListener('input',on,true); document.addEventListener('click',on,true); }\n");
+R("function loadMeaning(){ ",
+  "function loadMeaning(now){ ");
+R("if(mo) loadMeaning(); else {",
+  "if(mo) loadMeaning(true); else {");
 R('<html lang="en">', '<html lang="en">\n<!-- Built by tools/guidelines-sync.mjs from Guideline Lookup (github.com/Jcodomo/guideline-lookup). Edit the app there, then re-run the tool. -->');
 fs.writeFileSync(path.join(root, 'guidelines.html'), s);
 console.log('guidelines.html written; guide data built ' + built);

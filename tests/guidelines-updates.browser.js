@@ -5,6 +5,8 @@ const R = [];
 const ok = (name, cond, info) => R.push((cond ? 'PASS ' : 'FAIL ') + name + (info ? ' :: ' + info : ''));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 for (let i = 0; i < 40 && !document.querySelector('.chgl'); i++) await sleep(250);
+/* 57.54: the MiniLM model loads with the first question, not on open; load it now the way Settings does, so the start screen stays as it is */
+if (!(window.GL && GL.mini) && typeof loadMeaning === 'function') loadMeaning(true);
 for (let i = 0; i < 80 && !(window.GL && GL.mini); i++) await sleep(250);
 
 // the data and the index

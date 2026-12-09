@@ -249,12 +249,20 @@
   }, true);
 
   /* ---------------- aggregate escrow analysis: listed right below Taxes & escrow, with the month-by-month schedule ---------------- */
-  var AGG_KEY = 'mt.aggSchedule.hidden';
+  var AGG_KEY = 'mt.aggSchedule.hidden', AGG = null;
+  /* 57.54: the screen above this card is re-drawn now and then; the card came back up to two seconds later, so the page
+     jumped. The same card (and its last contents) is put back before the browser draws the page again. */
+  function aggKeep() {
+    if (aggKeep.on || !window.MutationObserver) return; var root = document.getElementById('suite-root') || document.body; if (!root) return; aggKeep.on = true;
+    new MutationObserver(function () { if (!AGG || (AGG.isConnected && AGG.previousElementSibling && /^(v17EscrowCard|v20Escrow)$/.test(AGG.previousElementSibling.id))) return; var an = $('v17EscrowCard') || $('v20Escrow'); if (an && an.parentNode) aggCard(); })
+      .observe(root, {childList: true, subtree: true});
+  }
   function aggCard() {
     var s = suite(), anchor = $('v17EscrowCard') || $('v20Escrow'); if (!s || !anchor || !anchor.parentNode) return;
     var o = typeof s.outputs === 'function' ? s.outputs() : s.outputs, eo = (o && o.escrowOut) || {}, rows = eo.rows || [];
-    var card = $('mtAggCard');
+    var card = $('mtAggCard') || AGG;
     if (!card) { css(); card = document.createElement('div'); card.id = 'mtAggCard'; card.className = 'v17-escrow-card mt-agg'; }
+    AGG = card; aggKeep();
     if (card.previousElementSibling !== anchor) anchor.parentNode.insertBefore(card, anchor.nextSibling);
     var i = s.activeInputs || {}, escrowed = !(i.escrow && i.escrow.escrowsWaived) && i.escrowPayments !== false;
     var sig = JSON.stringify([rows, eo.initialEscrowDeposit, eo.requiredCushion, eo.cushionMonths, escrowed]);

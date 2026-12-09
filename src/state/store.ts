@@ -22,6 +22,12 @@ const requireDep = (name: string) => { if (name in declared) return declared[nam
 /* v57: load through the shared scenario model (schema version, 56.x migration, nothing discarded when the open scenario is
    missing) and give new scenarios IDs that cannot collide (56.5 used Date.now(): two made in the same millisecond replaced one another). */
 const Store56 = moduleExports.ScenarioStore;
+/** the engine screen a Loan Suite page shows (loan-suite-embed.js keeps the same list; the Credit page sits on Qualify), or null on other pages */
+const PAGE_MODE: Record<string, string> = { quote: 'quote', setup: 'setup', renovation: 'renovation', 'max-mortgage': 'maxmortgage', 'closing-costs': 'closing',
+  escrow: 'escrow', qualify: 'qualify', rental: 'rental', advanced: 'advanced', scenarios: 'scenarios', summary: 'summary', credit: 'qualify' };
+function pageMode(): string | null {
+  try { const e = (globalThis as any).LOS_EMBED, p = e && typeof e.page === 'string' ? e.page : ''; return Object.prototype.hasOwnProperty.call(PAGE_MODE, p) ? PAGE_MODE[p] : null; } catch { return null; }
+}
 class ScenarioStore57 extends Store56 {
   migration: MigrationResult | null;
   storageKey: string;
@@ -31,6 +37,11 @@ class ScenarioStore57 extends Store56 {
     const key = opts.storageKey || STORAGE_KEY, res = state ? null : loadState(undefined, key);
     super(state || res!.state);
     this.storageKey = key; this.migration = res; this.saveError = null;
+    /* 57.54: a Loan Suite page (window.LOS_EMBED.page) opens on its own screen. The app used to draw the screen used last,
+       then the page switched to its own about a second later, so the whole page re-drew and jumped. Not saved here: the
+       page's own setMode saves it, as before. */
+    const pm = !state && key === STORAGE_KEY ? pageMode() : null;
+    if (pm) { (globalThis as any).LOS_START_MODE = pm; if (this.state && this.state.mode !== pm) this.state.mode = pm; }   /* the start-up router leaves it (scheduler script) */
     if (res && res.migratedFrom !== null) this.emit();
   }
   emit() { this.saveError = saveState(this.state, this.storageKey); this.listeners.forEach((f: () => void) => f()); }

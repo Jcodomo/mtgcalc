@@ -120,7 +120,7 @@ const cc = D.querySelector('p.cpcc'), sg = D.querySelector('.cpcs'), pg = D.quer
 ok('the closing sentence is centered', cc && cc.textContent === 'If you should have any questions, please do not hesitate to contact me.' && D.defaultView.getComputedStyle(cc).textAlign === 'center', cc && cc.textContent);
 ok('the sign-off and name sit on the right with room to sign', sg && sg.getBoundingClientRect().left - pg.left > pg.width * 0.5 && /Sincerely,\s*John Sample/.test(sg.textContent) && sg.querySelector('.cps').getBoundingClientRect().height / pg.width > 0.055, sg && sg.textContent);   // the preview is scaled to fit: about 52px on an 816px page
 ok('its signature line is listed under Signatures', !!form().querySelector('[data-a="sigOff"][data-i="0"]') && /John Sample/.test(form().querySelector('.esl').textContent), form().querySelector('.esl') && form().querySelector('.esl').textContent.slice(0, 80));
-const pick = form().querySelector('select[data-a="esig"]'); if (pick) { fire(pick, SIG.id); await sleep(700); }
+const pick = form().querySelector('select[data-a="esig"]'); if (pick) { fire(pick, SIG.id); for (let i = 0; i < 40 && !doc().querySelector('.cpcs img.esig'); i++) await sleep(100); }   /* waits until it is drawn (up to 4 s on a busy machine) */
 ok('a signature goes on that line', !!doc().querySelector('.cpcs img.esig'), '');
 const clr = form().querySelector('[data-a="esigClear"]'); if (clr) { const cf = window.confirm; window.confirm = () => true; clr.click(); window.confirm = cf; await sleep(400); }
 await setK('voice', 'We', 900);
