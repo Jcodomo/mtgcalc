@@ -77,7 +77,7 @@ const nums = [9, 10, 11, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27, 28, 29,
 ok('the employer\'s boxes hold only their printed labels', nums.every((n) => { const td = item(P, n); return td && text(td) === text(td.querySelector(':scope > i')); }), nums.filter((n) => { const td = item(P, n); return !td || text(td) !== text(td.querySelector(':scope > i')); }).join(','));
 ok('items 12A, 12B, 13, 14 and 23 are empty blanks ($, check boxes, lines)', ['12A', '12B', 13, 14, 23].every((n) => { const td = item(P, n); return td && !/\d{2,}|Sample/.test(text(td).replace(/^\S+\. /, '').replace(/20_+|Thru _+/g, '')); }));
 const keys = [...form().querySelectorAll('[data-b="voe"]')].map((e) => e.getAttribute('data-k') || e.getAttribute('data-f')).filter((k) => k && !/^esig/.test(k));   // the Signatures panel's own settings aside
-const PART1 = ['style', 'date', 'loanNumber', 'auth', 'authText', 'company', 'companyAddr1', 'companyAddr2', 'sender', 'senderTitle', 'senderPhone', 'senderFax', 'senderEmail', 'appName', 'appId', 'appAddr', 'empName', 'empAttn', 'empPhone', 'empAddr1', 'empAddr2', 'empFax', 'empEmail', 'dueBy', 'returnVia', 'coverText', 'oPrivacy', 'oInstr', 'oCertify', 'footerLeft', 'footerRight', 'reqs'];
+const PART1 = ['style', 'date', 'loanNumber', 'auth', 'authText', 'company', 'companyAddr1', 'companyAddr2', 'sender', 'senderTitle', 'senderPhone', 'senderFax', 'senderEmail', 'appName', 'appId', 'appAddr', 'appAddr2', 'empName', 'empAttn', 'empPhone', 'empAddr1', 'empAddr2', 'empFax', 'empEmail', 'dueBy', 'returnVia', 'coverText', 'oPrivacy', 'oInstr', 'oCertify', 'footerLeft', 'footerRight', 'reqs'];
 ok('the form has no inputs for the employer\'s parts', keys.length > 20 && keys.every((k) => PART1.includes(k)), keys.filter((k) => !PART1.includes(k)).join(','));
 
 // signatures: only the lender's item 3
@@ -101,7 +101,7 @@ ok('Edit on page is off for the VOE request', peb.disabled && doc().designMode !
 await setK('auth', 'attached', 900);
 D = doc(); P = D.querySelector('.pg');
 ok('item 8 refers to the attached authorization', /See attached borrower's authorization/.test(text(item(P, 8))), text(item(P, 8)));
-ok('instructions say the authorization is attached', /authorization is attached/.test(text(P)) && !/Have applicant complete item 8/.test(text(P)));
+ok('the instructions keep the wording printed on the form (item 8 itself says the authorization is attached)', /Lender – Complete items 1 through 7\. Have applicant complete item 8\. Forward directly to employer named in item 1\./.test(text(P)), text(P).match(/Instructions[^]{0,160}/));
 await setK('authText', 'See signed borrower authorization dated 12/1/2026', 900);
 ok('item 8 wording can be changed', /dated 12\/1\/2026/.test(text(item(doc().querySelector('.pg'), 8))));
 await setK('auth', 'sign', 900);

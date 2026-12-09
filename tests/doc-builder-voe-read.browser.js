@@ -1,4 +1,4 @@
-// Browser test for 57.45: the Document Builder's VOE request reads what you drop on it (sample data only). Run as an async
+// Browser test for 57.45-57.46: the Document Builder's VOE request reads what you drop on it (sample data only). Run as an async
 // function body in full-suite.html (e.g. with a headless driver). Every document here is drawn or made by the test:
 //   - a screenshot of a filled-in request (Form 1005): Part I goes into a form - employer, applicant, loan number, item 8 and
 //     the lender (kept unless you choose the document's) - and nothing is read into Parts II to IV;
@@ -109,7 +109,7 @@ const REQ = { loan: 'SAMPLE-0042', date: '12/01/2026', emp: ['Sample Rides LLC',
 let st = await drop(await png(form1005(REQ).cv, 'request.png'));
 let R = D().reqs[0];
 ok('screenshot of a request: the employer and its address, phone (item 1)', R.empName === 'Sample Rides LLC' && R.empAddr1 === '200 Sample Road' && R.empAddr2 === 'Sampletown, NY 11001' && R.empPhone === '(555) 020-0200', JSON.stringify(R));
-ok('screenshot of a request: the applicant and address (item 7)', R.appName === 'John Sample' && R.appAddr === '12 Sample Lane, Sampletown, NY 11000', [R.appName, R.appAddr]);
+ok('screenshot of a request: the applicant and address (item 7)', R.appName === 'John Sample' && R.appAddr === '12 Sample Lane' && R.appAddr2 === 'Sampletown, NY 11000', [R.appName, R.appAddr, R.appAddr2]);
 ok('screenshot of a request: the loan number (item 6) and the attached authorization (item 8)', D().loanNumber === 'SAMPLE-0042' && D().auth === 'attached', [D().loanNumber, D().auth]);
 ok('the date in item 5 is not taken (the request is dated when you sign it)', D().date === '', D().date);
 ok('a blank Part II gives no income check', !R.chk && !document.getElementById('mtBvoeChk'));
@@ -126,7 +126,7 @@ st = await drop(textPdf(form1005(REQ2).items, 'request.pdf'));
 R = D().reqs[1] || {};
 ok('a request PDF goes on its own form (a second employer)', D().reqs.length === 2 && R.empName === 'Sample Tax & Accounting', D().reqs.map((r) => r.empName));
 ok('request PDF: attention line, street, city, phone and fax', R.empAttn === 'Attn: Human Resources' || R.empAttn === 'Human Resources' ? R.empAddr1 === '500 Sample Plaza' && R.empAddr2 === 'Sampletown, NY 11004' && R.empPhone === '(555) 040-0400' && R.empFax === '(555) 040-0401' : false, JSON.stringify(R));
-ok('request PDF: the applicant and the employee number', R.appName === 'Mary Sample' && R.appId === 'E-2002' && R.appAddr === '12 Sample Lane, Sampletown, NY 11000', [R.appName, R.appId, R.appAddr]);
+ok('request PDF: the applicant and the employee number', R.appName === 'Mary Sample' && R.appId === 'E-2002' && R.appAddr === '12 Sample Lane' && R.appAddr2 === 'Sampletown, NY 11000', [R.appName, R.appId, R.appAddr, R.appAddr2]);
 ok('request PDF: the lender now matches, so there is no lender note', !/different lender/.test(st), st);
 
 // 3. a completed VOE (Part II filled in): read for the income check only
@@ -180,7 +180,7 @@ page(`(() => {
 })()`);
 const PT = page('calcTotals()'), WSJ = page('JSON.stringify(S)');
 ok('the generated calculator gives the page\'s totals for the same file', (() => { const F = MTIncomeCalc.file(JSON.parse(WSJ)); return near(F.totals.income, PT.income) && near(F.totals.pitia, PT.pitia) && near(F.totals.debts, PT.debts) && near(F.totals.back, PT.back, 1e-9); })(), JSON.stringify(PT));
-const wsCheck = (name, st2, who2 = 'Mary Sample') => {
+const wsCheck = (name, st2) => { const who2 = 'Mary Sample';
   const L = D().reqs, a = L.find((r) => r.empName === 'Sample Rides LLC'), b = L.find((r) => r.empName === 'Sample Tax & Accounting');
   ok(name + ': one form per job, each with its borrower', a && b && a.appName === 'John Sample' && b.appName === who2 && a.chk && b.chk, st2 + ' | ' + JSON.stringify(L.map((r) => [r.appName, r.empName, !!r.chk])));
   ok(name + ': the same qualifying income as the calculator, each supported', /Form \d - Sample Rides LLC[^]*Qualifying income: \$4,743\.33 a month[^]*Supported - the loan uses \$4,743\.33/.test(chk()) && /Sample Tax & Accounting[^]*Qualifying income: \$1,500\.00 a month[^]*Supported - the loan uses \$1,500\.00/.test(chk()), chk());
@@ -206,7 +206,7 @@ IW.eval('noteReport = function (n, k, b) { window.__rpt = b; }'); IW.HTMLAnchorE
 page('(() => { RPT.summary = true; RPT.nmb = false; try { switchTab("report"); } catch (e) {} refreshReport(); })()'); await sleep(1500);
 IW.__rpt = null; page('reportPDF()'); const rp = await until(() => IW.__rpt, 90000);
 ok('the calculator makes its report PDF', rp && rp.size > 20000, rp && rp.size);
-if (rp) { st = await drop(new File([rp], 'income-worksheet.pdf', { type: 'application/pdf' }), 400000); wsCheck('worksheet PDF from the calculator', st, 'John Sample'); } // its report prints the file's borrower on every record
+if (rp) { st = await drop(new File([rp], 'income-worksheet.pdf', { type: 'application/pdf' }), 400000); wsCheck('worksheet PDF from the calculator', st); } // 57.46: its report names each job's own borrower
 
 // 6. a VOE dropped on a form that came from a worksheet is checked against the worksheet's figure
 st = await drop(await png(form1005(VOE).cv, 'voe-completed.png'));

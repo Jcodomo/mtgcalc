@@ -290,6 +290,9 @@ const DOC_TYPES = {
 const docType = t => DOC_TYPES[t] || DOC_TYPES.other;
 
 /* ---------- per-type extraction ---------- */
+/* 57.46: a verification report's heading read on the name's line is not part of the name - "VERIFICATION SERVICES JANE SAMPLE" is Jane Sample */
+const NAME_HEAD = /^(the|verification|verifications|verified|service|services|employment|income|report|work|number|equifax|workforce|solutions|truework|experian|confidential|statement|summary|employee|consumer|borrower|applicant|name|information|data|written|wvoe|voe|voi|of|and|for)$/i;
+function nameClean(s){ const w = String(s||'').replace(/\s+/g,' ').trim().split(' '); while (w.length && NAME_HEAD.test(w[0].replace(/[^A-Za-z]/g,''))) w.shift(); return w.join(' '); }
 function extractFields(type, text){
   text = ocrFix(text);
   const L = lines(text), F = [];
@@ -306,10 +309,10 @@ function extractFields(type, text){
         F.push({slot:'employer', label:'Employer name', value:nm, src:empM[0].trim(),
                 yearScoped:false, isText:true, apply:true});
     }
-    const who = text.match(/^\s*([A-Z][A-Za-z.'\-]+(?:\s+[A-Z][A-Za-z.'\-]+){1,3})\s+x{3}-x{2}-\d{4}/mi)
-             || text.match(/employee(?:\s*name)?\s*[:\-]\s*([A-Za-z][A-Za-z.'\- ]{2,44})/i);
-    if (who) F.push({slot:'_borrower', label:'Borrower name (file header)',
-                     value:who[1].split(/\s{2,}|\s+(?=(?:employee|emp\.?|id|ssn|social|pay|period|date|dept|department|address|file|check|location)\b)/i)[0].replace(/\s+/g,' ').trim(), src:who[0].trim(),
+    const whoN = m => m ? nameClean(m[1].split(/\s{2,}|\s+(?=(?:employee|emp\.?|id|ssn|social|pay|period|date|dept|department|address|file|check|location)\b)/i)[0]) : '';
+    const whoA = text.match(/^\s*([A-Z][A-Za-z.'\-]+(?:\s+[A-Z][A-Za-z.'\-]*){1,5})\s+x{3}-x{2}-\d{4}/mi),
+          who = whoN(whoA) ? whoA : text.match(/employee(?:\s*name)?\s*[:\-]\s*([A-Za-z][A-Za-z.'\- ]{2,44})/i), whoV = whoN(who);
+    if (whoV) F.push({slot:'_borrower', label:'Borrower name (file header)', value:whoV, src:who[0].trim(),
                      yearScoped:false, isText:true, apply:true});
 
     push('hireDate','Original hire date',

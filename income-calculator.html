@@ -3055,11 +3055,13 @@ function rptHead(title, sub){
       <div><b>Agency:</b> ${AG_NAME[S.agency]||S.agency}</div>
     </div></div>`;
 }
-function rptIdBar(){
+/* 57.46: the borrower a job, business or entity belongs to (Borrower 1 or 2), for its own report pages */
+function rptWho(x){ return x && Number(x.b) === 2 ? (S.b2 || '') : (S.b1 || S.borrower || ''); }
+function rptIdBar(who){
   return `<div class="rpt-frame" style="margin-bottom:9px">
     <div class="rpt-kv">
       <span class="rpt-lbl">Loan Number:</span><span class="rpt-val fill">${esc(S.file)||'&nbsp;'}</span>
-      <span class="rpt-lbl">Borrower:</span><span class="rpt-val fill">${esc(S.borrower)||'&nbsp;'}</span>
+      <span class="rpt-lbl">Borrower:</span><span class="rpt-val fill">${esc(who === undefined ? S.borrower : who)||'&nbsp;'}</span>
     </div></div>`;
 }
 
@@ -3092,11 +3094,11 @@ function rptW2Page(j, idx){
 
   return `${rptHead('Wage Earner Income Calculator',
       'Base, overtime, bonus and commission analysis per FNMA Form 1084 / FHLMC Form 91 / HUD 4000.1')}
-  ${rptIdBar()}
+  ${rptIdBar(rptWho(j))}
   <div class="rpt-frame">
     <div class="rpt-band">Employment Record #${idx+1}</div>
     <div class="rpt-kv">
-      <span class="rpt-lbl">Borrower Name:</span><span class="rpt-val fill">${esc(S.borrower)||'&nbsp;'}</span>
+      <span class="rpt-lbl">Borrower Name:</span><span class="rpt-val fill">${esc(rptWho(j))||'&nbsp;'}</span>
       <span class="rpt-lbl">Employer Name:</span><span class="rpt-val fill">${esc(j.employer)||'&nbsp;'}</span>
       <span class="rpt-lbl">Type of Income:</span><span class="rpt-val fill">${j.incomeType==='consistent'?'Consistent Hours':'Irregular Hours'}</span>
       <span class="rpt-lbl">Months on Job:</span><span class="rpt-val fill">${r.monthsJob.toFixed(1)} months</span>
@@ -3203,7 +3205,7 @@ function rptSchCPage(b, idx){
     <span class="rpt-lbl">Loan Number:</span><span class="rpt-val fill">${esc(S.file)||'&nbsp;'}</span>
     <span class="rpt-lbl">Business Name:</span><span class="rpt-val fill">${esc(b.name)||'&nbsp;'}</span>
     <span class="rpt-lbl">Loan Type:</span><span class="rpt-val fill">${S.agency==='FNMA'?'Conventional (Fannie Mae)':S.agency==='FHLMC'?'Conventional (Freddie Mac)':S.agency}</span>
-    <span class="rpt-lbl">Borrower:</span><span class="rpt-val fill">${esc(S.borrower)||'&nbsp;'}</span>
+    <span class="rpt-lbl">Borrower:</span><span class="rpt-val fill">${esc(rptWho(b))||'&nbsp;'}</span>
   </div></div>
   <div class="rpt-frame">
     <div class="rpt-band">Schedule Analysis Method</div>
@@ -3511,7 +3513,7 @@ function detailW2(j, idx){
       </tbody></table>`;
   return {pageTitle:'W-2 Salary Income &mdash; Line-by-Line Calculation', title:`W-2 Salary Income &mdash; ${esc(j.employer)||'Job #'+(idx+1)}`, rows, pre,
           total:r.total, totalLabel:'Total W-2 Monthly Income Used',
-          totalSub:`${esc(j.employer)||'Employment #'+(idx+1)} &mdash; ${esc(S.borrower)||'borrower'}`,
+          totalSub:`${esc(j.employer)||'Employment #'+(idx+1)} &mdash; ${esc(rptWho(j))||'borrower'}`, who: rptWho(j),
           note: j.notes ? '<b>Notes:</b> '+esc(j.notes) : ''};
 }
 function detailSchC(b, idx){
@@ -3552,7 +3554,7 @@ function detailSchC(b, idx){
         <tr><td></td><td><b>Monthly equivalent (&divide; 12)</b></td>
           <td class="n"><b>${rMoney(r.m2)}</b></td><td class="n"><b>${rMoney(r.m1)}</b></td></tr>
       </tbody></table>`;
-  return {pageTitle:'Self-Employed Income &mdash; Line-by-Line Calculation', title:`Schedule C &mdash; ${esc(b.name)||'Business #'+(idx+1)}`, rows, pre,
+  return {pageTitle:'Self-Employed Income &mdash; Line-by-Line Calculation', title:`Schedule C &mdash; ${esc(b.name)||'Business #'+(idx+1)}`, rows, pre, who: rptWho(b),
           total:r.monthly, totalLabel:'Total Self-Employed Monthly Income Used',
           totalSub:`${esc(b.name)||'Schedule C business'} &mdash; ${r.methodUsed==='avg2'?'24-month average':r.methodUsed==='recent'?'most recent year':r.methodUsed==='lower'?'lower of two years':'custom override'}`,
           note:''};
@@ -3606,7 +3608,7 @@ function detailCorp(e, idx){
         <tr><td></td><td><b>Monthly equivalent (&divide; 12)</b></td>
           <td class="n"><b>${rMoney(r.m2)}</b></td><td class="n"><b>${rMoney(r.m1)}</b></td></tr>
       </tbody></table>`;
-  return {pageTitle:'Self-Employed Income &mdash; Line-by-Line Calculation', title:`Form ${e.form} &mdash; ${esc(e.name)||'Entity #'+(idx+1)}`, rows, pre,
+  return {pageTitle:'Self-Employed Income &mdash; Line-by-Line Calculation', title:`Form ${e.form} &mdash; ${esc(e.name)||'Entity #'+(idx+1)}`, rows, pre, who: rptWho(e),
           total:r.monthly, totalLabel:'Total Self-Employed Monthly Income Used',
           totalSub:`${esc(e.name)||'Entity'} &mdash; ${own}% ownership, ${r.methodUsed==='avg2'?'24-month average':r.methodUsed==='recent'?'most recent year':r.methodUsed==='lower'?'lower of two years':'custom override'}`,
           note:''};
@@ -3796,7 +3798,7 @@ function buildReportPages(){
   /* worksheet page followed immediately by its own line-by-line calculation page */
   const detailPage = d => `${rptHead(d.pageTitle,
       'Every line item, the method applied, and the income used for qualifying')}
-    ${rptIdBar()}${rptDetailBlock(d)}
+    ${rptIdBar(d.who)}${rptDetailBlock(d)}
     ${rptTotalBox(d.totalLabel||'Monthly Income Used', d.total||0, d.totalSub||'')}`;
   const add = (sheet, det) => { if (RPT.worksheets && sheet) pages.push(sheet); if (RPT.detail && det) pages.push(detailPage(det)); };
 
@@ -4400,6 +4402,9 @@ const DOC_TYPES = {
 const docType = t => DOC_TYPES[t] || DOC_TYPES.other;
 
 /* ---------- per-type extraction ---------- */
+/* 57.46: a verification report's heading read on the name's line is not part of the name - "VERIFICATION SERVICES JANE SAMPLE" is Jane Sample */
+const NAME_HEAD = /^(the|verification|verifications|verified|service|services|employment|income|report|work|number|equifax|workforce|solutions|truework|experian|confidential|statement|summary|employee|consumer|borrower|applicant|name|information|data|written|wvoe|voe|voi|of|and|for)$/i;
+function nameClean(s){ const w = String(s||'').replace(/\s+/g,' ').trim().split(' '); while (w.length && NAME_HEAD.test(w[0].replace(/[^A-Za-z]/g,''))) w.shift(); return w.join(' '); }
 function extractFields(type, text){
   text = ocrFix(text);
   const L = lines(text), F = [];
@@ -4416,10 +4421,10 @@ function extractFields(type, text){
         F.push({slot:'employer', label:'Employer name', value:nm, src:empM[0].trim(),
                 yearScoped:false, isText:true, apply:true});
     }
-    const who = text.match(/^\s*([A-Z][A-Za-z.'\-]+(?:\s+[A-Z][A-Za-z.'\-]+){1,3})\s+x{3}-x{2}-\d{4}/mi)
-             || text.match(/employee(?:\s*name)?\s*[:\-]\s*([A-Za-z][A-Za-z.'\- ]{2,44})/i);
-    if (who) F.push({slot:'_borrower', label:'Borrower name (file header)',
-                     value:who[1].split(/\s{2,}|\s+(?=(?:employee|emp\.?|id|ssn|social|pay|period|date|dept|department|address|file|check|location)\b)/i)[0].replace(/\s+/g,' ').trim(), src:who[0].trim(),
+    const whoN = m => m ? nameClean(m[1].split(/\s{2,}|\s+(?=(?:employee|emp\.?|id|ssn|social|pay|period|date|dept|department|address|file|check|location)\b)/i)[0]) : '';
+    const whoA = text.match(/^\s*([A-Z][A-Za-z.'\-]+(?:\s+[A-Z][A-Za-z.'\-]*){1,5})\s+x{3}-x{2}-\d{4}/mi),
+          who = whoN(whoA) ? whoA : text.match(/employee(?:\s*name)?\s*[:\-]\s*([A-Za-z][A-Za-z.'\- ]{2,44})/i), whoV = whoN(who);
+    if (whoV) F.push({slot:'_borrower', label:'Borrower name (file header)', value:whoV, src:who[0].trim(),
                      yearScoped:false, isText:true, apply:true});
 
     push('hireDate','Original hire date',
@@ -8599,7 +8604,7 @@ window.__mtgcalcBridge = {
 <script src="assets/doc-center.js?v=57.45"></script>
 <script src="assets/income-rules.js?v=57.32"></script>
 <script src="assets/mt-data.js?v=57.16"></script>
-<script src="assets/mt-build-lazy.js?v=57.45"></script>
+<script src="assets/mt-build-lazy.js?v=57.46"></script>
 <script src="assets/ic-simple.js?v=57.12"></script>
 <script src="assets/ghost-bridge.js?v=57.17"></script>
 </body>

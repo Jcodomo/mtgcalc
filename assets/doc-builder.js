@@ -149,7 +149,7 @@
     '#mtB .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#mtB .note{font-size:12px;color:#9db0c8;margin:6px 0 0}#mtB .ok{color:#3fcf8e}#mtB .bad{color:#ff8a7a}#mtB .warn{color:#f0b357}',
     '#mtB .kv{display:grid;grid-template-columns:1fr auto;gap:3px 12px;font-size:12.5px;margin-top:8px;padding:9px 11px;border-radius:9px;background:#081d40;border:1px solid #1c3a66}#mtB .kv b{text-align:right;font-variant-numeric:tabular-nums}',
     '#mtB .drop{border:1.5px dashed #2b5590;border-radius:11px;padding:10px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}#mtB .drop.over{border-color:#5aa2ff;background:#0b2350}',
-    '#mtB .list .it{border:1px solid #1c3a66;border-radius:9px;padding:8px 9px;margin-bottom:6px}#mtB .list .it .hd{display:flex;gap:8px;align-items:center}',
+    '#mtB .list .it{border:1px solid #1c3a66;border-radius:9px;padding:8px 9px;margin-bottom:6px}#mtB .list .it .hd{display:flex;gap:8px;align-items:center}#mtB .list .it .vgp{display:flex;align-items:baseline;gap:8px;margin:10px 0 6px;padding-top:8px;border-top:1px solid #1c3a66;font-size:12.5px;color:#9fc4ff}#mtB .list .it .hd+.vgp{border-top:0;padding-top:0;margin-top:6px}#mtB .list .it .vgp b{font-weight:700}#mtB .list .it .vgp span{flex:1;color:#8aa3c7;font-size:12px}#mtB .list .it .vgp .btn{padding:3px 9px;font-size:12px}',
     '#mtB .x{all:unset;cursor:pointer;color:#ff8a7a;font-weight:700;padding:2px 7px;border-radius:6px}#mtB .x:hover{background:#2a1020}#mtB .x:focus-visible{outline:2px solid #8ab4ff;outline-offset:1px}#mtB .esl .off>span:first-child{text-decoration:line-through;opacity:.55}',
     '#mtB .sr{margin-top:6px;border:1px solid #1c3a66;border-radius:9px;overflow:hidden}#mtB .sr button{all:unset;box-sizing:border-box;display:block;width:100%;padding:7px 9px;font-size:12.5px;cursor:pointer;border-top:1px solid #142d52}#mtB .sr button:first-child{border-top:0}#mtB .sr button:hover{background:#0c2550}',
     '#mtB .cond{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:start;padding:6px 0;border-top:1px solid #142d52}#mtB .cond textarea{min-height:44px;font-size:12.5px}#mtB .cond select{width:auto;font-size:12px;padding:4px 6px}',
@@ -2607,8 +2607,14 @@
      cannot be dragged off the lender's line, and the page cannot be typed on. One form per employer; a cover letter from
      the lender can go in front of each. */
   var VOE_STYLES = [['form', 'Form 1005 layout - Part I filled in, Parts II to IV blank for the employer'], ['cover', 'Cover letter to the employer, with the form behind it']];
-  var VOE_REQ = {appName: '', appAddr: '', appId: '', empName: '', empAttn: '', empAddr1: '', empAddr2: '', empPhone: '', empFax: '', empEmail: '', incUsed: ''};
-  function voeReq(o) { var r = {}; for (var k in VOE_REQ) r[k] = o && o[k] != null ? String(o[k]) : VOE_REQ[k]; if (o && o.chk && typeof o.chk === 'object') r.chk = o.chk; return r; }
+  var VOE_REQ = {appName: '', appAddr: '', appAddr2: '', appId: '', empName: '', empAttn: '', empAddr1: '', empAddr2: '', empPhone: '', empFax: '', empEmail: '', incUsed: ''};
+  /* 57.46: a verification report's heading read on the name's line is not part of the name - "VERIFICATION SERVICES JANE SAMPLE" is Jane Sample */
+  var VOE_NAME_HEAD = /^(the|verification|verifications|verified|service|services|employment|income|report|work|number|equifax|workforce|solutions|truework|experian|confidential|statement|summary|employee|consumer|borrower|applicant|name|information|data|written|wvoe|voe|voi|of|and|for)$/i;
+  function voeName(s) { var w = String(s || '').replace(/\s+/g, ' ').trim().split(' '); while (w.length && VOE_NAME_HEAD.test(w[0].replace(/[^A-Za-z]/g, ''))) w.shift(); return w.join(' '); }
+  function voeReq(o) { var r = {}; for (var k in VOE_REQ) r[k] = o && o[k] != null ? String(o[k]) : VOE_REQ[k]; if (o && o.chk && typeof o.chk === 'object') r.chk = o.chk;
+    r.appName = voeName(r.appName);
+    var m = !r.appAddr2.trim() && r.appAddr.match(/^(.+?),\s*([^,]+,?\s+[A-Z]{2}\.?,?\s+\d{5}(?:-\d{4})?)$/); if (m) { r.appAddr = m[1].trim(); r.appAddr2 = m[2].trim(); }
+    return r; }
   var VOE_AUTH = 'See attached borrower\'s authorization';
   var VOE_PRIVACY = 'Privacy Act Notice: This information is to be used by the agency collecting it or its assignees in determining whether you qualify as a prospective mortgagor under its program. It will not be disclosed outside the agency except as required and permitted by law. You do not have to provide this information, but if you do not your application for approval as a prospective mortgagor or borrower may be delayed or rejected. The information requested in this form is authorized by Title 38, USC, Chapter 37 (if VA); by 12 USC, Section 1701 et. seq. (if HUD/FHA); by 42 USC, Section 1452b (if HUD/CPD); and Title 42 USC, 1471 et. seq., or 7 USC, 1921 et. seq. (if USDA/FmHA).';
   var VOE_PENALTY = 'Federal statutes provide severe penalties for any fraud, intentional misrepresentation, or criminal connivance or conspiracy purposed to influence the issuance of any guaranty or insurance by the VA Secretary, the U.S.D.A., FmHA/FHA Commissioner, or the HUD/CPD Assistant Secretary.';
@@ -2617,7 +2623,7 @@
      and 2 (and 7 and 8) share their lines. A completed VOE also gives its pay and earnings, worked out the way the Income
      Calculator does it, only to check the income - they are never printed on the request. An Income Calculator worksheet (its
      saved .json file, its Excel export, a PDF or a screenshot of it) gives one form per job and the same check, with the DTI. */
-  var VOE_ASSET_V = '57.45', voeAssetP = {}, voeLenderWait = null;
+  var VOE_ASSET_V = '57.46', voeAssetP = {}, voeLenderWait = null;
   function voeAsset(name, ok) {
     if (ok()) return Promise.resolve(true);
     if (!voeAssetP[name]) voeAssetP[name] = new Promise(function (res) {
@@ -2766,7 +2772,7 @@
     L.sender = ln.length > 1 ? ln[0] : ''; L.company = ln.length > 1 ? ln.slice(1).join(' ') : ln[0] || ''; L.companyAddr1 = l.street || ''; L.companyAddr2 = l.city || '';
     L.senderPhone = l.phone || ''; L.senderFax = l.fax || ''; L.senderEmail = l.email || ''; L.senderTitle = String((p.title || [])[0] || '').split(/\s+\|\s*|\s{3,}/)[0].trim();
     var id = '', app = (p.app || []).filter(function (x) { var m = x.match(/\b(?:employee|emp\.?|badge)\s*(?:no\.?|number|#|id)?\s*:?\s*([A-Z0-9][A-Z0-9-]{1,})\s*$/i); if (m) { id = m[1]; return false; } return true; }), aa = voeAddr(app);
-    r.appName = aa.names[0] || ''; r.appAddr = [aa.street, aa.city].filter(Boolean).join(', ') || aa.names.slice(1).join(', '); r.appId = id;
+    var an = aa.names.slice(); while (an.length > 1 && !voeName(an[0])) an.shift(); r.appName = voeName(an[0] || ''); r.appAddr = aa.street || an.slice(1).join(', '); r.appAddr2 = aa.city || ''; r.appId = id;
     return {req: r, lender: L, loan: (join(p.loan).match(/[A-Z0-9][A-Z0-9-]{3,}/i) || [])[0] || p.loanTop || '', auth: join(p.auth)};
   }
   /* a completed VOE's employment and earnings, read by the Income Calculator's own reader, as a calculator job */
@@ -2851,6 +2857,67 @@
     if (mx) { ws.maxF = mx.f; ws.maxB = mx.b; ws.label = mx.label; }
     return {jobs: jobs, ws: ws.income || ws.pitia ? ws : null};
   }
+  /* 57.46: a paystub. The Income Calculator's own reader reads its earnings; here its top block gives the employer for item 1, the
+     employee's name, number and mailing address give item 7, and the rate, pay frequency, hours and year to date give a job for
+     the income check (shown on screen only, never printed). The frequency is the stub's own label, else the pay period's length. */
+  var VOE_FREQ = [[/\bbi-?\s?weekly\b|\bevery\s*(?:two|2)\s*weeks\b|\b26\s*pay/i, 'Bi-Weekly'], [/\bsemi-?\s?monthly\b|\btwice\s*a\s*month\b|\b24\s*pay/i, 'Semi-Monthly'], [/\bweekly\b|\b52\s*pay/i, 'Weekly'], [/\bmonthly\b|\b12\s*pay/i, 'Monthly']];
+  var VOE_WEEKS = {'Weekly': 1, 'Bi-Weekly': 2, 'Semi-Monthly': 52 / 24, 'Monthly': 52 / 12};
+  var VOE_CITY = /\b[A-Z]{2}\.?,?\s+\d{5}(?:-\d{4})?\s*$/, VOE_PERSON = /^[A-Z][A-Za-z.'\-]+(?:\s+[A-Z][A-Za-z.'\-]*){1,3}$/;
+  function voeDay(s) { var m = String(s).match(/(\d{1,2})\s?[\/\-.]\s?(\d{1,2})\s?[\/\-.]\s?(\d{2,4})/); if (!m) return null; var y = +m[3]; if (y < 100) y += 2000; var d = new Date(y, +m[1] - 1, +m[2]); return isNaN(d) ? null : d; }
+  /* a page as rows read left to right, from where each word sits (OCR can read a column of labels apart from its amounts): a
+     row with amounts, or a column-heading row, stays one line; any other row is split where a wide gap parts its pieces, so
+     blocks printed side by side (the employer and the statement title, the employee's name and number) are lines of their own */
+  function voeRows(pages) {
+    var HEAD = /\b(rate|hours?|hrs|current|ytd|year[\s-]*to[\s-]*date|this\s*period|amount)\b/i, MONEY = /\d{1,3}(?:,\d{3})+(?:\.\d{2})?|\d+\.\d{2}/;
+    return pages.map(function (pg) {
+      var L = voeLines(voeWords(pg)), out = [];
+      L.forEach(function (l) { var cells = [], cur = null;
+        l.words.forEach(function (w) { if (cur && w.x - cur.r > L.mh * 1.2) { cells.push(cur.s); cur = null; } cur = cur ? {s: cur.s + ' ' + w.s, r: w.x + w.w} : {s: w.s, r: w.x + w.w}; });
+        if (cur) cells.push(cur.s);
+        if (MONEY.test(l.text) || HEAD.test(l.text)) out.push(cells.join(' ')); else out.push.apply(out, cells); });
+      return out.join('\n');
+    }).join('\n');
+  }
+  function voePaystub(text, T) {
+    var F = [], L = [];
+    try { F = T.IR.extractFields('paystub', text) || []; L = T.IR.lines(T.IR.ocrFix(text)).map(function (l) { return String(l).trim(); }); } catch (e) { return null; }
+    var val = function (slot) { var f = F.filter(function (x) { return x.slot === slot; })[0]; return f ? f.value : ''; }, src = function (slot) { var f = F.filter(function (x) { return x.slot === slot; })[0]; return f ? String(f.src || '') : ''; };
+    var warn = [], req = {}, used = {};
+    /* the employer's block: its name at the top, then its street and city lines */
+    var emp = String(val('employer') || '').trim(), ei = emp ? L.indexOf(emp) : -1;
+    if (emp) { req.empName = emp; used[ei] = 1; var blk = L.slice(ei + 1, ei + 5), ci = -1; for (var k = 0; k < blk.length; k++) if (VOE_CITY.test(blk[k])) { ci = k; break; }
+      if (ci >= 0) { var ea = voeAddr(blk.slice(0, ci + 1)); req.empAddr1 = ea.street || ''; req.empAddr2 = ea.city || ''; if (ea.phone) req.empPhone = ea.phone; for (k = 0; k <= ci; k++) used[ei + 1 + k] = 1; } }
+    /* the employee: the "Employee name" label, or a name over a street and city line that is not the employer's */
+    var who = voeName(val('_borrower')), wk = voeKey(who), ek = voeKey(emp), addr = null;
+    for (var i = 2; i < L.length; i++) {
+      if (used[i] || !VOE_CITY.test(L[i])) continue;
+      var st = /^(\d|P\.?\s?O\.?\s+Box\b)/i.test(L[i - 1]) ? L[i - 1] : '', nmL = st ? L[i - 2] : L[i - 1], nm2 = voeName(String(nmL || '').replace(/^(?:employee(?:\s*name)?|name|pay\s*to(?:\s*the\s*order\s*of)?)\s*[:\-]?\s*/i, ''));
+      var one = !st && L[i].match(/^(\d[^,]{2,60}),\s*(.+)$/);
+      if (one) { st = one[1]; nm2 = voeName(L[i - 1]); }
+      if (!st || (ek && voeKey(nm2) === ek)) continue;
+      if (wk ? (one ? [L[i - 1], L[i - 2]] : [L[i - 2], L[i - 3], L[i - 4]]).some(function (x) { return voeKey(x).indexOf(wk) >= 0; }) : VOE_PERSON.test(nm2)) { addr = {name: wk ? who : nm2, street: st, city: one ? one[2] : L[i]}; break; }
+    }
+    req.appName = who || (addr && addr.name) || '';
+    if (addr) { req.appAddr = addr.street.trim(); req.appAddr2 = addr.city.trim(); }
+    var idm = text.match(/\b(?:employee|emp\.?|associate|file)\s*(?:id|no\.?|number|#)\s*[:#]?\s*([A-Z0-9-]*\d[A-Z0-9-]*)\b/i); if (idm && !/^x{3}/i.test(idm[1])) req.appId = idm[1];
+    /* the job for the income check */
+    var j = T.IC.newW2(); delete j.id; j.mode = 'auto'; j.employer = emp; j.hireDate = String(val('hireDate') || ''); j.ytdThru = String(val('ytdThru') || ''); j.rate = 0; j.hours = 0;
+    ['base', 'ot', 'comm', 'bonus'].forEach(function (k) { var v = +val(k) || 0; if (v > 0) j.y1[k] = v; });
+    var freq = '', fl = text.match(/pay\s*(?:frequency|freq\.?|cycle|schedule|period\s*type)\s*[:\-]?\s*([A-Za-z0-9\- ]{4,24})/i);
+    if (fl) VOE_FREQ.some(function (q) { if (q[0].test(fl[1])) { freq = q[1]; return true; } return false; });
+    if (!freq) { var pl = L.filter(function (l) { return /p[ec][rt][il1|][o0]d/i.test(l) || /\b(?:from|begin|start)\b.*\b(?:to|thru|through|end)\b/i.test(l); });
+      pl.some(function (l) { l = l.split(/\b(?:pay|check|deposit|advice)\s*date\b/i)[0]; var ds = (l.match(/\d{1,2}\s?[\/\-.]\s?\d{1,2}\s?[\/\-.]\s?\d{2,4}/g) || []).map(voeDay).filter(Boolean); if (ds.length < 2) return false;
+        var n = Math.round((ds[1] - ds[0]) / 86400000) + 1; freq = n >= 6 && n <= 8 ? 'Weekly' : n >= 13 && n <= 14 ? 'Bi-Weekly' : n >= 15 && n <= 16 ? 'Semi-Monthly' : n >= 28 && n <= 31 ? 'Monthly' : ''; return !!freq; }); }
+    var rate = +val('rate') || 0, hrs = +val('hours') || 0;
+    if (rate > 0 && rate < 300) { j.freq = 'Hourly'; j.rate = rate; if (hrs > 0 && freq) j.hours = Math.round(hrs / VOE_WEEKS[freq] * 100) / 100; else warn.push('the hours a week were not read from the paystub - type them in the Income Calculator to compare the pay rate'); }
+    else if (freq) { var nums = (src('base').match(/\d{1,3}(?:,\d{3})+(?:\.\d{2})?|\d+\.\d{2}/g) || []).map(N); var per = rate || (nums.length >= 2 ? nums[nums.length - 2] : 0); if (per > 0) { j.freq = freq; j.rate = per; } }
+    if (j.hours > 80) j.hours = 0;
+    if (!j.y1.base && !j.rate) return {req: req, job: null, warn: warn};
+    if (!j.ytdThru) warn.push('no pay period end date was read from the paystub - type it in the Income Calculator to average the year to date');
+    if (!j.hireDate) warn.push('the paystub shows no hire date - the check treats the job as 2 years or more');
+    if (!freq && j.freq !== 'Hourly') warn.push('the pay frequency was not read from the paystub - the year to date is used without a pay rate');
+    return {req: req, job: j, warn: warn, freq: freq};
+  }
   function voeKey(s) { return String(s || '').toLowerCase().replace(/\b(the|llc|l\.l\.c|inc|incorporated|corp|corporation|co|company|ltd|lp|llp|pc|pllc)\b/g, '').replace(/[^a-z0-9]+/g, ''); }
   function voeMatch(jobs, name) { var k = voeKey(name); if (k.length < 3) return null; return (jobs || []).filter(function (x) { var q = voeKey(x.job.employer); return q.length >= 3 && (q === k || q.indexOf(k) >= 0 || k.indexOf(q) >= 0); })[0] || null; }
   /* the row a document's employer goes to: the one naming it, else the first empty one, else a new one (up to 6) */
@@ -2872,8 +2939,9 @@
         var d; try { d = JSON.parse(tx); } catch (e) { throw new Error(nm + ' is not a saved Income Calculator file.'); }
         if (!d || !Array.isArray(d.w2)) throw new Error(nm + ' is not a saved Income Calculator file (it has no employment records).');
         var F = T.IC.file(d), n = 0;
-        F.jobs.forEach(function (x) { if (x.job.use === false || !String(x.job.employer || '').trim()) return; var who = (+x.job.b === 2 ? F.file.b2 : F.file.b1) || F.file.borrower || '', r = voeRow(s, x.job.employer, who); if (!r) return;
+        F.jobs.forEach(function (x) { if (x.job.use === false || !String(x.job.employer || '').trim()) return; var who = voeName((+x.job.b === 2 ? F.file.b2 : F.file.b1) || F.file.borrower || ''), r = voeRow(s, x.job.employer, who); if (!r) return;
           r.empName = x.job.employer; if (who) r.appName = who; r.chk = {src: 'worksheet', file: nm, job: voeCopyJob(x.job), used: x.r.total, emp: x.job.employer}; n++; });
+        if (d.file && !String(s.loanNumber || '').trim()) s.loanNumber = String(d.file);
         if (F.totals.pitia + F.totals.debts > 0) s.ws = {income: F.totals.income, pitia: F.totals.pitia, debts: F.totals.debts, maxF: F.max.f, maxB: F.max.b, label: F.max.label, file: nm};
         got.push(n + ' job' + (n === 1 ? '' : 's') + ' from the saved Income Calculator file ' + nm);
       });
@@ -2883,10 +2951,17 @@
         var text = String(rd.text || '');
         if (/Employment\s*Record\s*#?\s*\d|Wage\s*Earner\s*Income\s*Calculator|Income\s*Calculation\s*Summary/i.test(text) || (/Borrower\s*Name\s*:/i.test(text) && /Amount\s*Used|Borrower['’]?s\s*Income\s*:/i.test(text))) {
           var W = voeSheet(text, T, rd.pages), n = 0;
-          W.jobs.forEach(function (x) { var r = voeRow(s, x.job.employer, x.who); if (!r) return; r.empName = x.job.employer; if (x.who) r.appName = x.who; r.chk = {src: 'worksheet', file: nm, job: voeCopyJob(x.job), used: x.used, emp: x.job.employer}; n++; });
+          W.jobs.forEach(function (x) { x.who = voeName(x.who); var r = voeRow(s, x.job.employer, x.who); if (!r) return; r.empName = x.job.employer; if (x.who) r.appName = x.who; r.chk = {src: 'worksheet', file: nm, job: voeCopyJob(x.job), used: x.used, emp: x.job.employer}; n++; });
           if (W.ws) s.ws = Object.assign({file: nm}, W.ws);
           if (!n) warn.push('no employment record could be read from the worksheet ' + esc(nm)); else got.push(n + ' job' + (n === 1 ? '' : 's') + ' from the worksheet ' + nm);
           return;
+        }
+        if (T.IR.classify(text) === 'paystub') {
+          var PS = voePaystub(rd.pages && rd.pages.some(function (pg) { return pg.words && pg.words.length; }) ? voeRows(rd.pages) : text, T); if (!PS || !(PS.req.empName || PS.job)) { warn.push('nothing on the paystub ' + esc(nm) + ' could be read - try a clearer copy'); return; }
+          var pr = voeRow(s, PS.req.empName || '', PS.req.appName); if (!pr) { warn.push('all 6 forms are in use - remove one first'); return; }
+          var pb = [], pn = fill(pr, PS.req); if (pn) pb.push('employer and applicant (Part I)');
+          if (PS.job) { var pw = pr.chk && pr.chk.used != null ? {used: pr.chk.used, wsFile: pr.chk.wsFile || pr.chk.file} : {}; pr.chk = Object.assign({src: 'paystub', file: nm, job: voeCopyJob(PS.job), emp: PS.req.empName || pr.empName}, pw); pb.push('the pay and year to date (for the income check below, not printed)'); }
+          PS.warn.forEach(function (w) { warn.push(w); }); got.push(nm + ': ' + (pb.join(', ') || 'nothing new')); return;
         }
         var p1 = rd.pages && rd.pages.length ? voePart1(rd.pages) : null, P = p1 ? voeFromPart1(p1) : null, J = voeJob(text, T, rd.pages && rd.pages.length ? voePart2(rd.pages) : null);
         if (!P && !J) { warn.push('nothing on ' + esc(nm) + ' looks like a VOE, a request or an income worksheet'); return; }
@@ -2946,14 +3021,15 @@
       var verdict = x.used == null ? '<span class="note">Type the monthly income the loan uses for this job to compare.</span>'
         : x.diff >= -0.5 ? '<b style="color:#3ecf8e">Supported</b> - the loan uses ' + usd(x.used) + ' (' + esc(x.from) + ')' + (x.diff > 0.5 ? ', ' + usd(x.diff) + ' a month to spare' : '')
         : '<b style="color:#ff6b6b">Short by ' + usd(-x.diff) + ' a month</b> - the loan uses ' + usd(x.used) + ' (' + esc(x.from) + ')';
-      return '<div class="it" style="margin-top:6px"><b>Form ' + (x.i + 1) + ' - ' + esc(x.r.empName || x.r.chk.emp || 'employer') + '</b> <span class="note">(' + (x.r.chk.src === 'voe' ? 'from the VOE ' : 'from the worksheet ') + esc(x.r.chk.file || '') + ')</span>' +
+      return '<div class="it" style="margin-top:6px"><b>Form ' + (x.i + 1) + ' - ' + esc(x.r.empName || x.r.chk.emp || 'employer') + '</b> <span class="note">(' + ({voe: 'from the VOE ', paystub: 'from the paystub '}[x.r.chk.src] || 'from the worksheet ') + esc(x.r.chk.file || '') + ')</span>' +
         '<div>Qualifying income: <b>' + usd(x.c.total) + '</b> a month' + (parts ? ' (' + parts + ')' : '') + '</div><div class="note" style="margin:2px 0">' + esc(x.c.wsNote || '') + '</div><div>' + verdict + '</div></div>';
     }).join('') + (C.dti ? '<p class="note ' + (C.dti.pass ? 'ok' : 'bad') + '" style="margin-top:8px">DTI with this income: housing ' + pc(C.dti.front) + ', total <b>' + pc(C.dti.back) + '</b> against ' + (C.dti.max.f ? pc(C.dti.max.f) + ' / ' : '') + pc(C.dti.max.b) + ' (' + esc(C.dti.max.label || 'agency limit') + ') - <b>' + (C.dti.pass ? 'passes' : 'over the limit') + '</b>.' + (C.dti.cut < 0 ? ' The income is ' + usd(-C.dti.cut) + ' a month lower than the loan uses.' : '') + ' Housing and debts from ' + esc(C.dti.from) + '.</p>'
       : '<p class="note" style="margin-top:8px">DTI: the housing payment and debts are not known here - enter them in the Income Calculator, or drop a worksheet that shows them, to see whether it passes.</p>');
   }
-  function voeAct(a) {
+  function voeAct(a, i) {
     var s = drafts.voe;
     if (a === 'voeLender' && voeLenderWait) { Object.keys(voeLenderWait).forEach(function (k) { if (String(voeLenderWait[k] || '').trim()) s[k] = voeLenderWait[k]; }); voeLenderWait = null; status('mtBvoefile', 'The lender, your name, title and contact details are now the ones on the document.', 'ok'); }
+    if (a === 'voeAppClear') { var q = (s.reqs || [])[+i]; if (q) { q.appName = q.appId = q.appAddr = q.appAddr2 = ''; status('mtBvoefile', 'The applicant on form ' + (+i + 1) + ' was cleared.', 'ok'); } }
     if (a === 'voeChkClear') { (s.reqs || []).forEach(function (r) { delete r.chk; r.incUsed = ''; }); delete s.ws; status('mtBvoefile', 'The income check was cleared.', 'ok'); }
     persist(); renderForm(); refresh(true);
   }
@@ -2962,12 +3038,17 @@
     /* one form per job in the Income Calculator (employer and borrower), else one per borrower; the lender block from your details */
     init: function () {
       var f = file(), P = profile(), S = G('S'), reqs = [], seen = {};
-      var who = function (n) { return (S && (n === 2 ? S.b2 : S.b1)) || f.borrowers[n - 1] || ''; };
+      var who = function (n) { return voeName((S && (n === 2 ? S.b2 : S.b1)) || f.borrowers[n - 1] || ''); };
       try { (S && S.w2 || []).forEach(function (j) { var e = j && String(j.employer || '').trim(), a = e ? who(+j.b === 2 ? 2 : 1) : '', key = (a + '|' + e).toLowerCase();
         if (e && j.use !== false && !seen[key] && reqs.length < 6) { seen[key] = 1; reqs.push(voeReq({appName: a, empName: e})); } }); } catch (e) {}
       if (!reqs.length) reqs = (f.borrowers.length ? f.borrowers.slice(0, 4) : ['']).map(function (n) { return voeReq({appName: n}); });
+      /* the Income Calculator's pay stub (its own tab): the employer's and employee's address and number, on the form that names them */
+      var PS = G('PS'); if (PS && PS.emp && PS.ee) reqs.forEach(function (r) {
+        var sp = function (a) { var m = String(a || '').replace(/\s*\n\s*/g, ', ').match(/^(.+?),\s*([^,]+,?\s+[A-Z]{2}\.?,?\s+\d{5}(?:-\d{4})?)$/); return m ? [m[1].trim(), m[2].trim()] : [String(a || '').trim(), '']; };
+        if (PS.emp.name && voeKey(PS.emp.name) === voeKey(r.empName) && !r.empAddr1 && PS.emp.addr) { var e2 = sp(PS.emp.addr); r.empAddr1 = e2[0]; r.empAddr2 = e2[1]; }
+        if (PS.ee.name && voeKey(PS.ee.name) === voeKey(r.appName)) { if (!r.appAddr && PS.ee.addr) { var a2 = sp(PS.ee.addr); r.appAddr = a2[0]; r.appAddr2 = a2[1]; } if (!r.appId && PS.ee.id) r.appId = String(PS.ee.id); } });
       var proc = !!P.processor;
-      return {style: 'form', date: '', loanNumber: '', auth: 'sign', authText: '',
+      return {style: 'form', date: '', loanNumber: String((S && S.file) || ''), auth: 'sign', authText: '',
         company: P.company || '', companyAddr1: P.companyAddr1 || '', companyAddr2: P.companyAddr2 || '', sender: P.processor || P.lo || '', senderTitle: proc ? 'Loan Processor' : P.lo ? 'Loan Officer' : '',
         senderPhone: (proc ? P.procPhone : P.loPhone) || P.phone || '', senderFax: P.lenderFax || '', senderEmail: (proc ? P.procEmail : P.loEmail) || '',
         reqs: reqs, oPrivacy: true, oInstr: true, oCertify: true, dueBy: '', returnVia: 'fax or email', coverText: '', footerLeft: '', footerRight: ''};
@@ -2975,17 +3056,23 @@
     fix: function (s) { s.reqs = (s.reqs && s.reqs.length ? s.reqs : [{}]).map(voeReq); if (s.oCertify == null) s.oCertify = true; },
     form: function () {
       var b = 'voe', s = drafts[b], arr = s.reqs = s.reqs && s.reqs.length ? s.reqs : [voeReq()];
-      var cols = [['appName', 'Applicant (item 7)'], ['appId', 'Employee or badge number (optional)'], ['appAddr', 'Applicant address', {wide: 1}],
-        ['empName', 'Employer (item 1)', {wide: 1}], ['empAttn', 'Attention', {list: 1}], ['empPhone', 'Employer phone (optional)'],
-        ['empAddr1', 'Employer street address - start typing for suggestions', {wide: 1, pair: 'empAddr2'}], ['empAddr2', 'City, state ZIP'], ['empFax', 'Employer fax (optional)'], ['empEmail', 'Employer email (optional)', {wide: 1}]];
-      var reqs = '<fieldset><legend>Employers - one form each (up to 6)</legend><div class="list">' + arr.map(function (p, i) {
+      var EMP = [['empName', 'Employer name', {wide: 1}], ['empAttn', 'Attention', {list: 1}], ['empPhone', 'Phone (optional)'],
+        ['empAddr1', 'Street address - start typing for suggestions', {wide: 1, pair: 'empAddr2'}], ['empAddr2', 'City, state ZIP'], ['empFax', 'Fax (optional)'], ['empEmail', 'Email (optional)', {wide: 1}]];
+      var APP = [['appName', 'Applicant name', {wide: 1, list: 1, ph: 'First and last name'}], ['appAddr', 'Street address - start typing for suggestions', {wide: 1, pair: 'appAddr2'}],
+        ['appAddr2', 'City, state ZIP'], ['appId', 'Employee or badge number (optional)']];
+      var S0 = G('S'), f0 = file(), names = [S0 && S0.b1, S0 && S0.b2].concat(f0.borrowers || []).map(voeName).filter(function (x, i, A) { return x && A.indexOf(x) === i; });
+      var reqs = '<fieldset><legend>Forms - one per employer (up to 6)</legend><div class="list">' + arr.map(function (p, i) {
         var a = function (k) { return ' data-b="voe" data-list="reqs" data-i="' + i + '" data-f="' + k + '"'; };
-        return '<div class="it"><div class="hd"><b style="flex:1">Form ' + (i + 1) + '</b>' + (arr.length > 1 ? '<button type="button" class="x" data-a="rm" data-b="voe" data-list="reqs" data-i="' + i + '" aria-label="Remove form ' + (i + 1) + '">Remove</button>' : '') + '</div><div class="g" style="margin-top:6px">' +
-          cols.map(function (c) { var o = c[2] || {}; return '<label class="f' + (o.wide ? ' w' : '') + '">' + c[1] + '<input type="text"' + a(c[0]) + (o.list ? ' list="mtBvl-' + c[0] + '"' : '') + (o.pair ? ' data-addr-pair="' + o.pair + '"' : '') + ' value="' + esc(p[c[0]] || '') + '" placeholder="' + (o.list ? 'Pick or type' : '') + '" autocomplete="off"></label>'; }).join('') + '</div></div>';
+        var head = '<div class="it"><div class="hd"><b style="flex:1">Form ' + (i + 1) + (p.empName ? ' - ' + esc(p.empName) : '') + '</b>' + (arr.length > 1 ? '<button type="button" class="x" data-a="rm" data-b="voe" data-list="reqs" data-i="' + i + '" aria-label="Remove form ' + (i + 1) + '">Remove</button>' : '') + '</div>' +
+          '';
+        var grp = function (cols) { return '<div class="g">' + cols.map(function (c) { var o = c[2] || {}; return '<label class="f' + (o.wide ? ' w' : '') + '">' + c[1] + '<input type="text"' + a(c[0]) + (o.list ? ' list="mtBvl-' + c[0] + '"' : '') + (o.pair ? ' data-addr-pair="' + o.pair + '"' : '') + ' value="' + esc(p[c[0]] || '') + '" placeholder="' + esc(o.ph || (o.list ? 'Pick or type' : '')) + '" autocomplete="off"></label>'; }).join('') + '</div>'; };
+        var hasApp = ['appName', 'appId', 'appAddr', 'appAddr2'].some(function (k) { return String(p[k] || '').trim(); });
+        return head + '<div class="vgp"><b>Employer - item 1</b><span>who the form goes to</span></div>' + grp(EMP) +
+          '<div class="vgp"><b>Applicant - item 7</b><span>the borrower who works there</span>' + (hasApp ? '<button type="button" class="btn" data-a="voeAppClear" data-i="' + i + '" aria-label="Clear the applicant on form ' + (i + 1) + '">Clear applicant</button>' : '') + '</div>' + grp(APP) + '</div>';
       }).join('') + '</div>' + (arr.length < 6 ? '<button type="button" class="btn" data-a="add" data-b="voe" data-list="reqs">+ Add an employer</button>' : '') +
-        '<datalist id="mtBvl-empAttn">' + ['Human Resources / Payroll', 'Human Resources', 'Payroll', 'Employment verification'].map(function (x) { return '<option value="' + x + '">'; }).join('') + '</datalist></fieldset>';
+        '<datalist id="mtBvl-appName">' + names.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist><datalist id="mtBvl-empAttn">' + ['Human Resources / Payroll', 'Human Resources', 'Payroll', 'Employment verification'].map(function (x) { return '<option value="' + x + '">'; }).join('') + '</datalist></fieldset>';
       return '<div class="note" style="margin:0 0 12px;padding:9px 11px;border:1px solid #1c3a66;border-radius:9px;background:#081d40">You fill in <b>Part I</b>. <b>Parts II to IV</b> - the employment details, pay, earnings, remarks and the employer\'s signature - print blank, for the employer to complete and send straight back to you.</div>' +
-        dropZone('voefile', 'Drop a VOE, an earlier request or an income worksheet', 'A request or VOE (Form 1005) fills in Part I. A completed VOE or an Income Calculator worksheet (PDF, screenshot, .json or Excel) also checks the income and the DTI - shown here, never printed.', '.pdf,image/*,.txt,.json,.xlsx') +
+        dropZone('voefile', 'Drop a VOE, an earlier request, a paystub or an income worksheet', 'A request, VOE (Form 1005) or paystub fills in Part I. A completed VOE, a paystub or an Income Calculator worksheet (PDF, screenshot, .json or Excel) also checks the income and the DTI - shown here, never printed.', '.pdf,image/*,.txt,.json,.xlsx') +
         (arr.some(function (r) { return r.chk; }) ? '<fieldset><legend>Income check - worked out like the Income Calculator (shown here only, never printed)</legend><div id="mtBvoeChk" aria-live="polite"></div><div class="g" style="margin-top:8px">' +
           arr.map(function (r, i) { return r.chk ? '<label class="f">Income the loan uses - form ' + (i + 1) + ' (monthly, optional)<input type="text" inputmode="decimal" data-b="voe" data-list="reqs" data-i="' + i + '" data-f="incUsed" value="' + esc(r.incUsed || '') + '" placeholder="Blank: from the file" autocomplete="off"></label>' : ''; }).join('') +
           '</div><button type="button" class="btn" data-a="voeChkClear" style="margin-top:8px">Clear the income check</button></fieldset>' : '') +
@@ -2997,12 +3084,12 @@
         (s.style === 'cover' ? '<fieldset><legend>Cover letter</legend><div class="g">' + field(b, 'dueBy', 'Please return it by (optional)', {type: 'date', ph: 'Blank leaves the date out'}) + field(b, 'returnVia', 'Return it by', {list: ['fax or email', 'email', 'fax', 'mail', 'fax, email or mail']}) +
           field(b, 'coverText', 'Letter wording - blank keeps the standard text; {applicant}, {employer} and {lender} fill in the names', {type: 'textarea', wide: 1, rows: 6, ph: B.voe.body(s, arr[0], true)}) + '</div></fieldset>' : '') +
         '<fieldset><legend>Form</legend>' + field(b, 'oPrivacy', 'Privacy Act notice at the top', {type: 'check', wide: 1}) + field(b, 'oInstr', 'Instructions - who completes which part, and that the form goes straight back to the lender', {type: 'check', wide: 1}) + field(b, 'oCertify', 'Your certification that the form was sent straight to the employer (under items 1 and 2)', {type: 'check', wide: 1}) +
-        '<div class="g" style="margin-top:8px">' + field(b, 'footerLeft', 'Footer, left', {ph: 'Request for Verification of Employment'}) + field(b, 'footerRight', 'Footer, right', {ph: 'e.g. Fannie Mae Form 1005 July 96'}) + '</div></fieldset>';
+        '<div class="g" style="margin-top:8px">' + field(b, 'footerLeft', 'Footer, left', {ph: 'Request for Verification of Employment'}) + field(b, 'footerRight', 'Footer, right - blank prints the form number; a second line goes under it', {type: 'textarea', rows: 2, ph: VOE_FOOT}) + '</div></fieldset>';
     },
     side: function () {
       var s = drafts.voe, el = $('mtBvoe'); if (!el) return; var L = s.reqs || [], miss = [], blank = function (v) { return !String(v || '').trim(); };
       if (blank(s.company)) miss.push('the lender (item 2)');
-      L.forEach(function (r, i) { var m = []; if (blank(r.empName)) m.push('employer'); if (blank(r.empAddr1) && blank(r.empAddr2)) m.push('employer address'); if (blank(r.appName)) m.push('applicant'); if (m.length) miss.push('form ' + (i + 1) + ' - ' + m.join(', ')); });
+      L.forEach(function (r, i) { var m = []; if (blank(r.empName)) m.push('employer'); if (blank(r.empAddr1) && blank(r.empAddr2)) m.push('employer address'); if (blank(r.appName)) m.push('applicant'); else if (blank(r.appAddr) && blank(r.appAddr2)) m.push('applicant address'); if (m.length) miss.push('form ' + (i + 1) + ' - ' + m.join(', ')); });
       var ck = $('mtBvoeChk'); if (ck) { if (window.MTIncomeCalc) ck.innerHTML = voeCheckHtml(s); else { ck.innerHTML = '<p class="note">Loading the income math...</p>'; voeIncome().then(function () { refresh(true); }, function (e) { ck.innerHTML = '<p class="note bad">' + esc(e.message) + '</p>'; }); } }
       el.innerHTML = '<div class="kv"><span>Forms (one per employer)</span><b>' + L.length + '</b><span>Pages</span><b>' + L.length * (s.style === 'cover' ? 2 : 1) + '</b></div>' +
         (miss.length ? '<p class="note warn">Still blank: ' + esc(miss.join('; ')) + '.</p>' : '<p class="note ok">Every form names the lender, the employer and the applicant.</p>');
@@ -3030,38 +3117,51 @@
     /* the Form 1005 layout: Part I from the draft, Parts II to IV empty boxes for the employer */
     sheet: function (s, r, n, many) {
       var line = function (a) { return a.filter(function (x) { return x && String(x).trim(); }).map(esc).join('<br>'); }, v = function (h) { return h ? '<div class="vv">' + h + '</div>' : ''; };
-      var lab = function (no, t) { return '<i>' + (no ? no + '. ' : '') + t + '</i>'; };
-      var cell = function (no, t, cs, body, cls, rs) { return '<td colspan="' + cs + '"' + (rs ? ' rowspan="' + rs + '"' : '') + (cls ? ' class="' + cls + '"' : '') + '>' + lab(no, t) + (body || '') + '</td>'; };
+      var lab = function (no, t) { return '<i>' + (no ? no + '.<s> </s>' : '') + t + '</i>'; };
+      var cell = function (no, t, cs, body, cls, rs) { return '<td' + (cs > 1 ? ' colspan="' + cs + '"' : '') + (rs > 1 ? ' rowspan="' + rs + '"' : '') + (cls ? ' class="' + cls + '"' : '') + '>' + lab(no, t) + (body || '') + '</td>'; };
       var bx = function (no, t, body, cls) { return '<div class="bx' + (cls ? ' ' + cls : '') + '">' + lab(no, t) + (body || '') + '</div>'; };
-      var cb = function (t) { return '<span class="cbx"><span class="cb"></span>' + t + '</span>'; }, tbl = function (rows) { return '<table class="vg"><colgroup>' + new Array(13).join('<col>') + '</colgroup>' + rows + '</table>'; };
-      var pf = function (p, f) { return [p ? 'Phone ' + p : '', f ? 'Fax ' + f : ''].filter(Boolean).join('  '); };
+      var cb = function (t) { return '<span class="cbx"><span class="cb"></span>' + t + '</span>'; };
+      /* each table carries the form's own column lines, as percentages of the 7.5in between the margins */
+      var tbl = function (w, rows) { return '<table class="vg"><colgroup>' + w.map(function (x) { return '<col style="width:' + x + '%">'; }).join('') + '</colgroup>' + rows + '</table>'; };
+      var td = function (cs, body, cls, rs) { return '<td' + (cs > 1 ? ' colspan="' + cs + '"' : '') + (rs > 1 ? ' rowspan="' + rs + '"' : '') + (cls ? ' class="' + cls + '"' : '') + '>' + (body || '') + '</td>'; };
+      var pf = function (p, f) { return [p ? 'Phone ' + p : '', f ? 'Fax ' + f : ''].filter(Boolean).join('  '); };
       var attached = s.auth === 'attached';
       var head = '<div class="vt"><b>Request for Verification of Employment</b><span>' + esc(s.loanNumber || '') + '</span></div>' +
         (s.oPrivacy ? '<p class="vn"><b>Privacy Act Notice:</b>' + VOE_PRIVACY.replace(/^Privacy Act Notice:/, '') + '</p>' : '') +
-        (s.oInstr ? '<div class="vin"><b>Instructions:</b><div><b>Lender</b> – Complete items 1 through 7. ' + (attached ? 'The applicant\'s signed authorization is attached.' : 'Have applicant complete item 8.') + ' Forward directly to employer named in item 1.<br><b>Employer</b> – Please complete either Part II or Part III as applicable. Complete Part IV and return directly to lender named in item 2.<br><b>The form is to be transmitted directly to the lender and is not to be transmitted through the applicant or any other party.</b></div></div>' : '');
-      var I = '<div class="vp">Part I - Request</div>' + tbl('<tr class="h1">' + cell(1, 'To (Name and address of employer)', 6, v(line([r.empName, r.empAttn ? 'Attn: ' + r.empAttn : '', r.empAddr1, r.empAddr2, pf(r.empPhone, r.empFax), r.empEmail])), 'L') +
-        cell(2, 'From (Name and address of lender)', 6, v(line([s.sender, s.company, s.companyAddr1, s.companyAddr2, pf(s.senderPhone, s.senderFax), s.senderEmail]))) + '</tr>' +
-        (s.oCertify ? '<tr><td colspan="12" class="st L">I certify that this verification has been sent directly to the employer and has not passed through the hands of the applicant or any other interested party.</td></tr>' : '') +
-        '<tr class="h2">' + cell(3, 'Signature of Lender', 3, '<div class="sgl"><div class="sl" data-lab="' + esc('3. Signature of Lender' + (many ? ' - form ' + n : '')) + '"></div></div>', 'L') + cell(4, 'Title', 4, v(esc(s.senderTitle || ''))) +
-        cell(5, 'Date', 2, v(esc(s.date ? when(s.date, slashDate) : ''))) + cell(6, 'Lender\'s Number (Optional)', 3, v(esc(s.loanNumber || ''))) + '</tr>' +
-        '<tr><td colspan="12" class="st L">I have applied for a mortgage loan and stated that I am now or was formerly employed by you. My signature below authorizes verification of this information.</td></tr>' +
-        '<tr class="h3">' + cell(7, 'Name and Address of Applicant (include employee or badge number)', 7, v(line([r.appName, r.appAddr, r.appId ? 'Employee no. ' + r.appId : ''])), 'L') + cell(8, 'Signature of Applicant', 5, attached ? v(esc(s.authText || VOE_AUTH)) : '') + '</tr>');
-      var earn = '<table class="ge"><tr><th>Type</th><th>Year To Date</th><th>Past Year</th><th>Past Year</th></tr><tr><td>Base Pay</td><td><span class="thru">Thru <u></u></span></td><td></td><td></td></tr>' +
-        ['Overtime', 'Commissions', 'Bonus', 'Total'].map(function (t) { return '<tr><td>' + t + '</td><td></td><td></td><td></td></tr>'; }).join('') + '</table>';
-      var mil = '<table class="ge gm"><tr><td colspan="2">Pay Grade</td></tr><tr><th>Type</th><th>Monthly Amount</th></tr>' +
-        ['Base Pay', 'Rations', 'Flight or Hazard', 'Clothing', 'Quarters', 'Pro Pay', 'Overseas or Combat', 'Variable Housing Allowance'].map(function (t) { return '<tr><td>' + t + '</td><td>$</td></tr>'; }).join('') + '</table>';
-      var II = '<div class="vp">Part II – Verification of Present Employment</div>' + tbl('<tr class="h4">' + cell(9, 'Applicant\'s Date of Employment', 4, '', 'L') + cell(10, 'Present Position', 4) + cell(11, 'Probability of Continued Employment', 4) + '</tr>' +
-        '<tr><td colspan="6" class="L nb">' + bx('12A', 'Current <b>Gross</b> Base Pay (Enter Amount and Check Period)', '<div class="pay"><span class="amt">$ <u></u></span><span class="cks">' + cb('Annual') + cb('Hourly') + cb('Monthly') + cb('Other (Specify)') + cb('Weekly') + '</span></div>', 'b12a') +
-        bx('12B', '<b>Gross</b> Earnings', earn, 'b12') + '</td><td colspan="3" class="nb">' + bx(13, 'For Military Personnel Only', mil, 'b13') + '</td>' +
-        '<td colspan="3" class="nb stk">' + bx(14, 'If Overtime or Bonus is Applicable, Is Its Continuance Likely?', '<div class="ob"><span>Overtime</span>' + cb('Yes') + cb('No') + '<span>Bonus</span>' + cb('Yes') + cb('No') + '</div>') +
-        bx(15, 'If paid hourly - average hours per week') + bx(16, 'Date of applicant\'s next pay increase') + bx(17, 'Projected amount of next pay increase') + bx(18, 'Date of applicant\'s last pay increase') + bx(19, 'Amount of last pay increase') + '</td></tr>' +
-        '<tr class="h5">' + cell(20, 'Remarks (If employee was off work for any length of time, please indicate time period and reason)', 12, '', 'L') + '</tr>');
-      var III = '<div class="vp">Part III – Verification of Previous Employment</div>' + tbl('<tr><td colspan="3" class="L nb stk">' + bx(21, 'Date Hired') + bx(22, 'Date Terminated') + '</td>' +
-        cell(23, 'Salary/Wage at Termination Per (Year) (Month) (Week)', 9, '<div class="sw"><span>Base <u></u></span><span>Overtime <u></u></span><span>Commissions <u></u></span><span>Bonus <u></u></span></div>') + '</tr>' +
-        '<tr class="h4">' + cell(24, 'Reason for Leaving', 5, '', 'L') + cell(25, 'Position Held', 7) + '</tr>');
-      var IV = '<div class="vp">Part IV – Authorized Signature - <span>' + VOE_PENALTY + '</span></div>' + tbl('<tr class="h6">' + cell(26, 'Signature of Employer', 6, '', 'L') + cell(27, 'Title (Please print or type)', 4) + cell(28, 'Date', 2, '', '', 2) + '</tr>' +
-        '<tr class="h4">' + cell(29, 'Please print or type name signed in Item 26.', 6, '', 'L') + cell(30, 'Phone No.', 4) + '</tr>');
-      return head + I + II + III + IV + '<div class="vf"><span>' + esc(s.footerLeft || 'Request for Verification of Employment') + '</span><span>' + esc(s.footerRight || '') + '</span></div>';
+        (s.oInstr ? '<div class="vin"><b>Instructions:</b><div><b>Lender</b> – Complete items 1 through 7. Have applicant complete item 8. Forward directly to employer named in item 1.<br><b>Employer</b> – Please complete either Part II or Part III as applicable. Complete Part IV and return directly to lender named in item 2.<br><b>The form is to be transmitted directly to the lender and is not to be transmitted through the applicant or any other party.</b></div></div>' : '');
+      /* Part I - column lines at 24.1%, 48.2%, 54.4% and 75.4% */
+      var I = '<div class="vp">Part I - Request</div>' + tbl([24.1, 24.1, 6.1, 21.1, 24.6],
+        '<tr class="r1">' + cell(1, 'To (Name and address of employer)', 2, v(line([r.empName, r.empAttn ? 'Attn: ' + r.empAttn : '', r.empAddr1, r.empAddr2, pf(r.empPhone, r.empFax), r.empEmail])), 'L') +
+        cell(2, 'From (Name and address of lender)', 3, v(line([s.sender, s.company, s.companyAddr1, s.companyAddr2, pf(s.senderPhone, s.senderFax), s.senderEmail]))) + '</tr>' +
+        (s.oCertify ? '<tr class="rs"><td colspan="5" class="st L">I certify that this verification has been sent directly to the employer and has not passed through the hands of the applicant or any other interested party.</td></tr>' : '') +
+        '<tr class="r2">' + cell(3, 'Signature of Lender', 1, '<div class="sgl"><div class="sl" data-lab="' + esc('3. Signature of Lender' + (many ? ' - form ' + n : '')) + '"></div></div>', 'L') + cell(4, 'Title', 2, v(esc(s.senderTitle || ''))) +
+        cell(5, 'Date', 1, v(esc(s.date ? when(s.date, slashDate) : ''))) + cell(6, 'Lender\'s Number (Optional)', 1, v(esc(s.loanNumber || ''))) + '</tr>' +
+        '<tr class="rs2"><td colspan="5" class="st L sq">I have applied for a mortgage loan and stated that I am now or was formerly employed by you. My signature below authorizes verification of this information.</td></tr>' +
+        '<tr class="r3">' + cell(7, 'Name and Address of Applicant (include employee or badge number)', 3, v(line([[r.appName, r.appId ? 'Employee no. ' + r.appId : ''].filter(function (x) { return String(x || '').trim(); }).join(' - '), r.appAddr, r.appAddr2])), 'L') + cell(8, 'Signature of Applicant', 2, attached ? v(esc(s.authText || VOE_AUTH)) : '') + '</tr>');
+      /* Part II - one grid: the 12B earnings rows, item 13's rows and items 14 to 19 share their lines, as on the form */
+      var dol = function (t) { return td(1, t, 'm') + td(2, '$', 'm'); }, row = function (t, thru) { return td(1, t, 'L m') + td(1, thru ? '<span class="thru">Thru <u></u></span>' : '', thru ? 'tt' : '') + td(2) + td(1); };
+      var pay = '<div class="pay"><span class="c1"></span>' + cb('Annual') + cb('Hourly') + '<span class="c1"></span>' + cb('Monthly') + cb('Other (Specify)') + '<span class="amt">$ <u></u></span>' + cb('Weekly') + '<span></span></div>';
+      var II = '<div class="vp">Part II – Verification of Present Employment</div>' + tbl([12.1, 12, 8.3, 3.8, 12, 12.2, 3.7, 8.3, 27.6],
+        '<tr class="r9">' + cell(9, 'Applicant\'s Date of Employment', 3, '', 'L') + cell(10, 'Present Position', 4) + cell(11, 'Probability of Continued Employment', 2) + '</tr>' +
+        '<tr class="ra">' + td(5, lab('12A', 'Current <b>Gross</b> Base Pay (Enter Amount and Check Period)') + pay, 'L b12a', 4) + td(3, lab(13, 'For Military Personnel Only')) +
+          cell(14, 'If Overtime or Bonus is Applicable, Is Its Continuance Likely?', 1, '<div class="ob"><span>Overtime</span>' + cb('Yes') + cb('No') + '<span>Bonus</span>' + cb('Yes') + cb('No') + '</div>', 'hi w', 3) + '</tr>' +
+        '<tr class="rb">' + td(3, 'Pay Grade', 'm') + '</tr><tr class="rc">' + td(1, 'Type', 'm') + td(2, 'Monthly Amount', 'm') + '</tr>' +
+        '<tr class="rd">' + dol('Base Pay') + cell(15, 'If paid hourly - average hours per week', 1, '', 'w w5', 2) + '</tr>' +
+        '<tr class="re">' + td(5, '<i>12B.<s> </s><b>Gross</b> Earnings</i>', 'L m c') + dol('Rations') + '</tr>' +
+        '<tr class="rf">' + td(1, 'Type', 'L m') + td(1, 'Year To Date', 'm') + td(2, 'Past Year', 'm') + td(1, 'Past Year', 'm') + dol('Flight or Hazard') + cell(16, 'Date of applicant\'s next pay increase', 1, '', 'w', 2) + '</tr>' +
+        '<tr class="rg">' + row('Base Pay', 1) + dol('Clothing') + '</tr>' +
+        '<tr class="rh">' + row('Overtime') + dol('Quarters') + cell(17, 'Projected amount of next pay increase', 1, '', 'w', 2) + '</tr><tr class="ri">' + row('Commissions') + dol('Pro Pay') + '</tr>' +
+        '<tr class="rj">' + row('Bonus') + dol('Overseas or Combat') + cell(18, 'Date of applicant\'s last pay increase', 1, '', 'w') + '</tr>' +
+        '<tr class="rk">' + row('Total') + dol('Variable Housing Allowance') + cell(19, 'Amount of last pay increase', 1, '', 'w') + '</tr>' +
+        '<tr class="rr">' + cell(20, 'Remarks (If employee was off work for any length of time, please indicate time period and reason)', 9, '', 'L') + '</tr>');
+      var III = '<div class="vp">Part III – Verification of Previous Employment</div>' + tbl([25.1, 23.1, 51.8],
+        '<tr class="r21">' + cell(21, 'Date Hired', 1, '', 'L') + cell(23, 'Salary/Wage at Termination Per (Year) (Month) (Week)', 2, '<div class="sw">' + [['Base', 9.6, 23.4], ['Overtime', 34.8, 48.6], ['Commissions', 63.8, 77.7], ['Bonus', 86.6, 99.5]].map(function (x) { return '<span style="right:calc(' + (100 - x[1]) + '% + 4pt)">' + x[0] + '</span><u style="left:' + x[1] + '%;width:' + (x[2] - x[1]) + '%"></u>'; }).join('') + '</div>', 'c23', 2) + '</tr>' +
+        '<tr class="r22">' + cell(22, 'Date Terminated', 1, '', 'L') + '</tr><tr class="r24">' + cell(24, 'Reason for Leaving', 2, '', 'L') + cell(25, 'Position Held', 1) + '</tr>');
+      var IV = '<div class="vp v4"><b>Part IV – Authorized Signature -</b> ' + VOE_PENALTY + '</div>' + tbl([46.7, 31.2, 22.1],
+        '<tr class="r26">' + cell(26, 'Signature of Employer', 1, '', 'L') + cell(27, 'Title (Please print or type)', 1) + cell(28, 'Date', 1, '', '', 2) + '</tr>' +
+        '<tr class="r29">' + cell(29, 'Please print or type name signed in Item 26.', 1, '', 'L') + cell(30, 'Phone No.', 1) + '</tr>');
+      var ft = function (x) { return esc(String(x || '')).replace(/\r?\n/g, '<br>'); };
+      return head + I + II + III + IV + '<div class="vf"><span>' + ft(s.footerLeft || 'Request for Verification of Employment') + '</span><span>' + ft(s.footerRight == null || s.footerRight === '' ? VOE_FOOT : s.footerRight) + '</span></div>';
     },
     doc: function (s) {
       var L = (s.reqs && s.reqs.length ? s.reqs : [{}]).map(voeReq), many = L.length > 1, list = [];
@@ -3069,22 +3169,24 @@
       return '<!doctype html><html><head><meta charset="utf-8"><title>Document</title><style>' + CSS_PAGE + CSS_VOE + '</style></head><body>' + list.map(function (p) { return '<div class="pg ari ' + p[0] + '"><div class="fitw">' + p[1] + '</div></div>'; }).join('') + '</body></html>';
     }
   };
-  var CSS_VOE = '.pg.v5pg{padding:.36in .45in .28in}.v5pg .vt{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:3px}.v5pg .vt b{font-size:15pt}.v5pg .vt span{font-size:10.5pt;font-weight:700}' +
-    '.v5pg p.vn{font-size:6.5pt;line-height:1.22;margin:0 0 3px;text-align:justify}.v5pg .vin{display:grid;grid-template-columns:auto 1fr;gap:0 10px;font-size:7.2pt;line-height:1.3;border-top:1px solid #000;padding-top:2px}' +
-    '.v5pg .vp{font-weight:700;font-size:10.5pt;line-height:1.2;border-top:1.5px solid #000;border-bottom:1px solid #000;padding:1px 0 1px;margin-top:5px}.v5pg .vp span{font-weight:400;font-size:7.2pt;line-height:1.25}' +
-    '.v5pg table.vg{width:100%;border-collapse:collapse;table-layout:fixed}.v5pg table.vg>tbody>tr>td{border:0;border-bottom:1px solid #000;border-left:1px solid #000;vertical-align:top;padding:2px 4px 3px;font-size:9pt}.v5pg table.vg>tbody>tr>td.L{border-left:0}' +
-    '.v5pg table.vg i{display:block;font-style:normal;font-size:7.2pt;line-height:1.15}.v5pg table.vg i b{font-weight:700}' +
-    '.v5pg tr.h1>td{height:.92in}.v5pg tr.h2>td{height:.42in}.v5pg tr.h3>td{height:.56in}.v5pg tr.h4>td{height:.32in}.v5pg tr.h5>td{height:.44in}.v5pg tr.h6>td{height:.4in}' +
-    '.v5pg table.vg>tbody>tr>td.st{font-size:7.2pt;padding:2px 0}.v5pg .vv{font-weight:700;font-size:9.8pt;line-height:1.14;margin:1px 0 0 14px;overflow-wrap:anywhere}.v5pg .sgl .sl{height:.24in}' +
-    '.v5pg table.vg>tbody>tr>td.nb{padding:0}.v5pg .bx{padding:2px 4px 3px}.v5pg .stk .bx{border-bottom:1px solid #000;min-height:.28in}.v5pg .stk .bx:last-child{border-bottom:0}.v5pg .stk .bx:first-child{min-height:.5in}' +
-    '.v5pg .pay{display:grid;grid-template-columns:1fr auto;align-items:end;gap:4px 10px;margin-top:2px}.v5pg .cks{display:grid;grid-template-columns:auto auto;gap:3px 16px}.v5pg .amt{display:flex;gap:4px;align-items:flex-end;font-size:8pt}.v5pg .amt u{display:inline-block;width:1.4in;border-bottom:1px solid #000;height:10px}' +
-    '.v5pg .cbx{display:inline-flex;align-items:center;gap:4px;font-size:8pt}.v5pg .cb{display:inline-block;width:9px;height:9px;border:1px solid #000}' +
-    '.v5pg .b12{padding-bottom:0}.v5pg .b12>i{text-align:center}.v5pg table.ge{width:calc(100% + 8px);margin:2px -4px 0;border-collapse:collapse;font-size:7.2pt}' +
-    '.v5pg table.ge th{font-weight:400;text-align:left;padding:1px 4px;border-top:1px solid #000;border-bottom:1px solid #000}.v5pg table.ge td{padding:3px 4px;border-bottom:1px solid #000;height:.2in}.v5pg table.ge tr:last-child td{border-bottom:0}' +
-    '.v5pg table.ge td+td,.v5pg table.ge th+th{border-left:1px solid #000}.v5pg table.gm td{height:.158in;padding:1px 4px}.v5pg .b13{padding-bottom:0}' +
-    '.v5pg .thru{display:flex;gap:3px;align-items:flex-end}.v5pg .thru u{flex:1;border-bottom:1px solid #000;height:9px}.v5pg .ob{display:grid;grid-template-columns:auto auto auto;gap:2px 10px;font-size:8pt;margin:2px 0 0 10px;justify-content:start}' +
-    '.v5pg .sw{display:flex;gap:14px;margin-top:.2in;font-size:8pt}.v5pg .sw span{flex:1;display:flex;gap:4px;align-items:flex-end}.v5pg .sw u{flex:1;border-bottom:1px solid #000;height:10px}' +
-    '.v5pg .vf{display:flex;justify-content:space-between;font-size:7.2pt;margin-top:5px}' +
+  var VOE_FOOT = 'Fannie Mae Form 1005  July 96';
+  var CSS_VOE = '.pg.v5pg{padding:.4in .5in .45in}.v5pg .vt{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;height:.304in;padding-top:.045in;box-sizing:border-box;border-bottom:1px solid #000}.v5pg .vt b{font-size:14pt;line-height:1.1;letter-spacing:-.01em}.v5pg .vt span{font:700 10pt/1.1 Helvetica,Arial,sans-serif;padding-top:2pt}' +
+    '.v5pg p.vn{font-size:7pt;line-height:8pt;letter-spacing:-.008em;margin:0;padding:1pt 0 0;min-height:.488in;box-sizing:border-box;text-align:justify}.v5pg p.vn b{font-size:7pt}' +
+    '.v5pg .vin{display:grid;grid-template-columns:.79in 1fr;font-size:8pt;line-height:9pt;padding:1pt 0 0;min-height:.414in;box-sizing:border-box}.v5pg p.vn+.vin{border-top:1px solid #000}' +
+    '.v5pg .vp{font-weight:700;font-size:10pt;line-height:11pt;border-top:1pt solid #000;border-bottom:1pt solid #000;padding:0;height:.181in;box-sizing:border-box;white-space:nowrap}' +
+    '.v5pg .vp.v4{font-weight:400;font-size:8pt;line-height:9.4pt;height:.43in;padding:1pt 0 0;text-align:justify;white-space:normal}.v5pg .vp.v4 b{font-size:10pt}' +
+    '.v5pg table.vg{width:100%;border-collapse:collapse;table-layout:fixed}.v5pg table.vg>tbody>tr>td{border:0;border-bottom:1px solid #000;border-left:1px solid #000;vertical-align:top;padding:1px 1px 0 3.8pt;font-size:8pt;line-height:9pt;letter-spacing:0;box-sizing:border-box}' +
+    '.v5pg table.vg>tbody>tr>td.L{border-left:0;padding-left:0}.v5pg table.vg>tbody>tr:last-child>td{border-bottom:0}.v5pg table.vg>tbody>tr>td.m{vertical-align:middle}.v5pg table.vg>tbody>tr>td.c{text-align:center}' +
+    '.v5pg table.vg i{display:block;font-style:normal;font-size:8pt;line-height:9pt}.v5pg table.vg i b{font-weight:700}.v5pg td.hi i{padding-left:13pt;text-indent:-13pt}.v5pg table.vg s{display:inline-block;width:3.9pt;text-decoration:none}.v5pg table.vg>tbody>tr>td.w{letter-spacing:-.015em;padding:1px 0 0 2.2pt}.v5pg td.w s{width:4.25pt}.v5pg td.w.hi s{width:2.25pt}.v5pg td.w.w5 s{width:3.75pt}.v5pg td.w:not(.hi) i{white-space:nowrap}' +
+    '.v5pg tr.r1>td{height:0.945in}.v5pg tr.rs>td{height:0.166in}.v5pg tr.r2>td{height:0.375in}.v5pg tr.rs2>td{height:0.192in}.v5pg tr.r3>td{height:0.733in}.v5pg tr.r9>td{height:0.312in}.v5pg tr.ra>td{height:0.196in}.v5pg tr.rb>td{height:0.196in}.v5pg tr.rc>td{height:0.192in}.v5pg tr.rd>td{height:0.166in}.v5pg tr.re>td{height:0.167in}.v5pg tr.rf>td{height:0.167in}.v5pg tr.rg>td{height:0.333in}.v5pg tr.rh>td{height:0.167in}.v5pg tr.ri>td{height:0.166in}.v5pg tr.rj>td{height:0.334in}.v5pg tr.rk>td{height:0.333in}.v5pg tr.rr>td{height:0.504in}.v5pg tr.r21>td{height:0.333in}.v5pg tr.r22>td{height:0.333in}.v5pg tr.r24>td{height:0.334in}.v5pg tr.r26>td{height:0.375in}.v5pg tr.r29>td{height:0.375in}' +
+    '.v5pg table.vg>tbody>tr>td.st{padding:0;vertical-align:middle}.v5pg table.vg>tbody>tr>td.sq{letter-spacing:-.004em;white-space:nowrap}.v5pg .vv{font:700 10pt/11pt Helvetica,Arial,sans-serif;letter-spacing:0;margin:1pt 0 0 11pt;overflow-wrap:anywhere}.v5pg .sgl .sl{height:.2in}' +
+    '.v5pg .pay{display:grid;grid-template-columns:1.628in .75in auto;grid-auto-rows:.186in;align-items:center;margin-top:.03in}' +
+    '.v5pg .amt{display:flex;gap:2pt;align-items:flex-end;font-size:8pt;padding-right:.12in}.v5pg .amt u{flex:1;border-bottom:.5pt solid #000;height:8pt}' +
+    '.v5pg .cbx{display:inline-flex;align-items:center;gap:4pt;font-size:8pt}.v5pg .cb{display:inline-block;width:8.8pt;height:8.8pt;border:.75pt solid #000;box-sizing:border-box;flex:none}' +
+    '.v5pg td.tt{vertical-align:top}.v5pg .thru{display:flex;gap:3pt;align-items:flex-end;padding-right:.05in}.v5pg .thru u{flex:1;border-bottom:.5pt solid #000;height:8pt}' +
+    '.v5pg .ob{display:grid;grid-template-columns:.615in .5175in auto;grid-auto-rows:.146in;align-items:center;font-size:8pt;margin:1pt 0 0 .157in}' +
+    '.v5pg td.c23{position:relative}.v5pg .sw{position:absolute;left:0;right:0;top:.33in;height:.135in;font-size:8pt}.v5pg .sw span{position:absolute;bottom:0;white-space:nowrap}.v5pg .sw u{position:absolute;bottom:0;border-bottom:.5pt solid #000}' +
+    '.v5pg .vf{display:flex;justify-content:space-between;align-items:center;font-size:8pt;line-height:10pt;border-top:1px solid #000;padding-top:0}.v5pg .vf span+span{text-align:right}' +
     '.v5cv{font-size:11pt}.v5cv .vlh{text-align:center;border-bottom:1.5px solid #1f3a5f;padding-bottom:8px;margin-bottom:.35in;font-size:9.5pt;color:#333;line-height:1.4}.v5cv .vlh b{display:block;font-size:14pt;color:#1f3a5f;letter-spacing:.02em}' +
     '.v5cv p{line-height:1.45;margin:0 0 .14in}.v5cv p.vto{margin:.2in 0 .22in}.v5cv p.vre{margin-bottom:.22in}.v5cv p.vso{margin:.25in 0 0}.v5cv .sl{width:2.8in;height:.5in;border-bottom:1px solid #000}.v5cv p.vsn{margin-top:4px}.v5cv p.venc{margin-top:.3in;font-size:9.5pt;color:#333}';
 
@@ -3286,7 +3388,7 @@
     if ($('mtB')) return;
     if (!$('mtBcss')) { var st = document.createElement('style'); st.id = 'mtBcss'; st.textContent = CSS; document.head.appendChild(st); }
     var w = document.createElement('div'); w.id = 'mtB'; w.className = 'no-print'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', 'Document builder');
-    w.innerHTML = '<div class="mb"><div class="mb-top"><h2>Document builder<span class="sub" id="mtBsub"></span></h2><label class="btn fillfrom" title="Refill this document from the loan file or a recent scenario">Fill from <select data-a="fillFrom" aria-label="Fill this document from"></select></label><button type="button" class="btn" data-a="versions" aria-haspopup="true" aria-expanded="false">Versions</button><div class="vmenu" id="mtBvmenu" hidden role="menu"></div><button type="button" class="btn" data-a="reset">Start over from the loan file</button><button type="button" class="btn" data-a="pageEdit" aria-pressed="false" title="Type straight onto the document before printing">Edit on page</button><button type="button" class="btn" data-a="print">Print</button><button type="button" class="btn pri" data-a="pdf">Download PDF</button><button type="button" class="btn" data-a="close" aria-label="Close the document builder">Close</button></div>' +
+    w.innerHTML = '<div class="mb"><div class="mb-top"><h2>Document builder<span class="sub" id="mtBsub"></span></h2><label class="btn fillfrom" title="Refill this document from the loan file or a recent scenario">Fill from <select data-a="fillFrom" aria-label="Fill this document from"></select></label><button type="button" class="btn" data-a="versions" aria-haspopup="true" aria-expanded="false">Versions</button><div class="vmenu" id="mtBvmenu" hidden role="menu"></div><button type="button" class="btn" data-a="reset">Start over from the loan file</button><button type="button" class="btn" data-a="pageEdit" aria-pressed="false" title="Type straight onto the document before printing">Edit on page</button><button type="button" class="btn" data-a="print">Print</button><button type="button" class="btn" data-a="ghost" title="Open this document in Ghost Calligrapher to sign or edit it - it stays in this browser">Open in Ghost Calligrapher</button><button type="button" class="btn pri" data-a="pdf">Download PDF</button><button type="button" class="btn" data-a="close" aria-label="Close the document builder">Close</button></div>' +
       '<nav class="mb-nav" aria-label="Documents"></nav><div class="mb-form"></div><div class="mb-prev"><div class="fitbar" id="mtBfit"></div><div class="pe" id="mtBpe" hidden>Editing on the page - click into the document and type. Print and Download PDF use your edits. Changing the form afterwards rebuilds the page.</div><iframe title="Document preview" id="mtBframe"></iframe></div></div>';
     document.body.appendChild(w);
     wire(w);
@@ -3447,8 +3549,8 @@
       made.forEach(function (p) { if (p.scrollHeight > PAGE_H + 2) res.oversize = true; });
     });
     /* page numbers once a document runs past one page */
-    var all = doc.querySelectorAll('.pg');
-    if (all.length > 1) [].forEach.call(all, function (p, i) { var d = doc.createElement('div'); d.className = 'pgno'; d.textContent = 'Page ' + (i + 1) + ' of ' + all.length; var pad = padOf(doc, p); d.style.bottom = Math.max(14, pad.b / 2 - 6) + 'px'; d.style.right = Math.max(24, pad.r) + 'px'; p.appendChild(d); });
+    var all = doc.querySelectorAll('.pg'), num = [].filter.call(all, function (p) { return !p.matches('.v5pg,.v5cv'); });   /* 57.46: a VOE form carries no page number, as on the printed form */
+    if (num.length > 1) num.forEach(function (p, i) { var d = doc.createElement('div'); d.className = 'pgno'; d.textContent = 'Page ' + (i + 1) + ' of ' + num.length; var pad = padOf(doc, p); d.style.bottom = Math.max(14, pad.b / 2 - 6) + 'px'; d.style.right = Math.max(24, pad.r) + 'px'; p.appendChild(d); });
     /* a line every page carries, such as tenant initials on a lease */
     [].forEach.call(doc.querySelectorAll('.pgini'), function (x) { x.remove(); });
     var ini = doc.querySelector('[data-ini]');
@@ -3549,7 +3651,7 @@
     w.addEventListener('click', function (e) {
       var t = e.target.closest('[data-a]'); if (!t || t.tagName === 'INPUT' || t.tagName === 'SELECT') return; var a = t.getAttribute('data-a');
       if (a === 'close') return close();
-      if (a === 'voeLender' || a === 'voeChkClear') return voeAct(a);
+      if (a === 'voeLender' || a === 'voeChkClear' || a === 'voeAppClear') return voeAct(a, t.getAttribute('data-i'));
       if (a === 'pick') { var pk = t.parentNode.querySelector('input.pk'), tx = t.parentNode.querySelector('input[data-fdate]'), d0 = parseDate(tx && tx.value); pk.value = d0 ? iso(d0) : ''; try { pk.showPicker(); } catch (x) { pk.style.pointerEvents = 'auto'; pk.focus(); pk.click(); } return; }
       if (a === 'pageEdit') return pageEdit(!editing);
       if (a === 'addrToggle') { if (window.MTAddr) MTAddr.setOff(!MTAddr.isOff()); renderForm(); return; }
@@ -3561,6 +3663,12 @@
       if (a === 'reset') { if (!confirm('Start this ' + B[cur].label.toLowerCase() + ' over from the loan file? Your changes to it are cleared (the current version is kept under Versions).')) return; saveVersion(cur, 'Before starting over'); pageEdit(false); drafts[cur] = B[cur].init(); persist(); renderForm(); refresh(true); return; }
       if (a === 'print') { saveVersion(cur, 'Printed'); ready().then(function () { var fr = $('mtBframe'); unfit(function () { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (x) {} }); }); return; }
       if (a === 'pdf') { saveVersion(cur, 'Saved as PDF'); ready().then(function () { unfit(pdf); }); return; }
+      if (a === 'ghost') {
+        if (ghostReady && Date.now() - ghostReady.t < 120000) { window.open(ghostReady.url, '_blank', 'noopener'); ghostBtn(''); return; }
+        /* the tab opens now, inside the click, so a popup blocker lets it through; it goes to Ghost once the PDF is built */
+        var gw = null; try { gw = window.open('', '_blank'); if (gw) { gw.opener = null; gw.document.title = 'Opening Ghost Calligrapher'; gw.document.body.innerHTML = '<p style="font:16px system-ui,sans-serif;padding:24px;color:#333">Building the PDF for Ghost Calligrapher...</p>'; } } catch (x) {}
+        saveVersion(cur, 'Opened in Ghost Calligrapher'); ready().then(function () { unfit(function () { return pdf(gw || true); }); }); return;
+      }
       if (a === 'secEdit' || a === 'secAll' || a === 'secReset' || a === 'secResetOne') {
         var ls = drafts.lease, lc = leaseCfg(ls), lk = t.getAttribute('data-k'), lid = (ls.style || 'standard') + ':' + lk;
         if (a === 'secEdit') { secOpen[lid] = !secOpen[lid]; var ed = t.closest('.secr').querySelector('.sece'); ed.hidden = !secOpen[lid]; t.textContent = secOpen[lid] ? 'Done' : 'Edit'; t.setAttribute('aria-expanded', String(!!secOpen[lid]));
@@ -4047,8 +4155,31 @@
     out.__vector = true;
     return out;
   }
-  async function pdf() {
-    var btn = document.querySelector('#mtB [data-a="pdf"]'); if (btn) { btn.textContent = 'Building PDF…'; btn.disabled = true; }
+  /* 57.46: Open in Ghost Calligrapher. The PDF is kept in this browser's recent-files store, which Ghost Calligrapher
+     (jcodomo.github.io/calligrapher2 - same site, same storage) lists and opens with #/sign/<id>: the record ghost-bridge.js
+     writes for a download. MT_GHOST_URL points the link elsewhere for a local test. */
+  var ghostReady = null;
+  function ghostUrl() { return window.MT_GHOST_URL || 'https://jcodomo.github.io/calligrapher2/'; }
+  function ghostKeep(name, buf) {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open('cal2recents', 1);
+      r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains('docs')) r.result.createObjectStore('docs', {keyPath: 'id'}); };
+      r.onerror = function () { rej(r.error || new Error('This browser would not keep the PDF for Ghost Calligrapher.')); };
+      r.onsuccess = function () {
+        var db = r.result, id = Date.now() + '-' + Math.random().toString(36).slice(2, 7), size = buf.byteLength, tr = db.transaction('docs', 'readwrite'), st = tr.objectStore('docs'), list = [];
+        st.openCursor().onsuccess = function (e) { var c = e.target.result; if (c) { list.push({id: c.value.id, name: c.value.name, size: c.value.size, ts: c.value.ts}); c.continue(); return; }
+          var keep = list.filter(function (x) { if (x.name === name && x.size === size) { st.delete(x.id); return false; } return true; });
+          st.put({id: id, name: name, type: 'pdf', size: size, bytes: buf, thumb: '', ts: Date.now(), from: 'mtgcalc'});
+          keep.sort(function (a, b) { return b.ts - a.ts; }).slice(9).forEach(function (x) { st.delete(x.id); }); };
+        tr.oncomplete = function () { try { localStorage.setItem('ghost_last_pdf', JSON.stringify({id: id, name: name})); } catch (e) {} db.close(); res(id); };
+        tr.onerror = tr.onabort = function () { db.close(); rej(tr.error || new Error('This browser would not keep the PDF for Ghost Calligrapher.')); };
+      };
+    });
+  }
+  function ghostBtn(label) { var b = document.querySelector('#mtB [data-a="ghost"]'); if (!b) return; b.textContent = label || 'Open in Ghost Calligrapher'; b.disabled = label === 'Building PDF…'; b.classList.toggle('pri', !!ghostReady && !!label); if (!label) ghostReady = null; }
+  /* to = a tab opened by the click (or true when the browser blocked it): the PDF opens in Ghost Calligrapher instead of downloading */
+  async function pdf(to) {
+    var btn = document.querySelector('#mtB [data-a="' + (to ? 'ghost' : 'pdf') + '"]'); if (btn) { btn.textContent = 'Building PDF…'; btn.disabled = true; }
     try {
       if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
       if (!(window.jspdf && window.jspdf.jsPDF) && !window.jsPDF) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
@@ -4064,9 +4195,15 @@
         }
       }
       var nm = (B[cur].label + ' ' + (names((drafts[cur].buyers || drafts[cur].borrowers || drafts[cur].tenants || (drafts[cur].reqs || []).map(function (r) { return r && r.appName; })))[0] || '') + ' ' + iso()).replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim();
-      out.save(nm + '.pdf');
-    } catch (e) { alert(e && e.message || e); }
-    if (btn) { btn.textContent = 'Download PDF'; btn.disabled = false; }
+      if (!to) out.save(nm + '.pdf');
+      else {
+        var id = await ghostKeep(nm + '.pdf', out.output('arraybuffer')), url = ghostUrl() + '#/sign/' + encodeURIComponent(id);
+        if (to !== true && !to.closed) { to.location.href = url; ghostBtn(''); return; }
+        /* the tab was blocked: the next click opens it (a click is always let through) */
+        ghostReady = {url: url, t: Date.now()}; ghostBtn('Ready - open in Ghost ↗'); return;
+      }
+    } catch (e) { if (to && to !== true) try { to.close(); } catch (x) {} alert(e && e.message || e); }
+    if (to) ghostBtn(''); else if (btn) { btn.textContent = 'Download PDF'; btn.disabled = false; }
   }
   var lastFocus = null;
   /* opts.style picks a layout (or the gift letter's type) as the builder opens - used by search */
