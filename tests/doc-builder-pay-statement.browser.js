@@ -1,4 +1,4 @@
-// Browser test for 57.55: the Pay statement's earnings statement layout and its reader (sample data only). Run as an async function
+// Browser test for 57.55 and 57.56: the Pay statement's earnings statement layout and its reader (sample data only). Run as an async function
 // body in full-suite.html or income-calculator.html (e.g. with a headless driver). Every document here is made by the test:
 //   - the layout: the employer and the employee side by side, this period and the year to date as their own tables, the
 //     withholding settings, company-paid benefits, taxes and deductions, time off and the deposit, with each figure from the
@@ -8,7 +8,10 @@
 //     and no payroll provider's name or address is printed;
 //   - the saved PDF dropped back on "Drop a pay stub" (a salaried and an hourly statement): the employer, the employee and their
 //     addresses, the rate (a yearly rate is a salary), the hours and overtime, the frequency, the year-to-date table, the job
-//     title, and the status says the stub is marked as not the employer's own.
+//     title, and the status says the stub is marked as not the employer's own;
+//   - 57.56: the DBA line, a Units column, a Plan Year column, more deposit accounts (and a warning when they exceed the net pay),
+//     a typed end balance, taxes typed from a stub (starting from the worked-out ones, the net pay following) and printed totals
+//     typed - on this layout only - and a statement with a DBA line read back without mixing it into the employer.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const out = []; const ok = (name, cond, info) => { out.push({ name, pass: !!cond, info: String(info == null ? '' : info).slice(0, 300) }); return !!cond; };
 const errs = []; addEventListener('error', (e) => errs.push(String(e.message))); addEventListener('unhandledrejection', (e) => errs.push('promise: ' + String((e.reason && (e.reason.message || e.reason)) || '')));
@@ -113,6 +116,59 @@ st = await drop(new File([hrPdf], 'pay-statement-hourly.pdf', { type: 'applicati
 ok('hourly read back: the rate, the hours and the overtime', R.payType === 'hourly' && N2(R.rate) === 45 && N2(R.hours) === 80 && N2(R.otHrs) === 5 && N2(R.otMult) === 1.5, [R.payType, R.rate, R.hours, R.otHrs, R.otMult].join(' | ') + ' | ' + st);
 ok('hourly read back: the year to date, regular and overtime', R.ytdMode === 'manual' && Math.abs(N2(R.ytdBase) - 3600 * cH.per) < 0.02 && Math.abs(N2(R.ytdOt) - 337.5 * cH.per) < 0.02, [R.ytdBase, R.ytdOt].join(' | '));
 ok('hourly read back: the rebuilt gross matches the stub', /gross \$3,937\.50 \(matches\)/.test(st), st);
+
+// 6. 57.56: the DBA, a Units column, a Plan Year column, more deposit accounts, a typed end balance, and the taxes and totals
+//    typed from a stub - on this layout only; the other three stay as worked out
+Object.assign(P(), JSON.parse(JSON.stringify(SAMPLE)), { empDba: 'Sample Learning Co', earn: [{ label: 'Stipend', units: '4', amt: '200' }], k401Py: '1500', medPy: '900',
+  deposits: [{ type: 'Savings', last4: '1234', amt: '500' }], timeOff: [{ label: 'Sick', start: '40', earned: '3.08', taken: '8', adj: '0', end: '36' }], taxMode: 'auto', taxLines: [], fedTaxOv: '', ytdFedTaxOv: '', ytdNetOv: '' });
+await MTBuild.open('pay'); await sleep(1500);
+const c6 = calc(), rg = sd(pStart) + ' - ' + sd(pEnd);
+const fk = (k) => form().querySelector(`[data-b="pay"][data-k="${k}"]`);
+const head = (bar) => { const p = [...doc().querySelectorAll('.pb')].find((x) => x.querySelector('.bar').textContent === bar); return p ? [...p.querySelectorAll('thead th')].map((x) => x.textContent).join('|') : ''; };
+ok('57.56 form: the DBA, units, plan year, deposit accounts, end balance, tax amounts and printed totals', ['empDba', 'k401Py', 'medPy', 'hsaPy', 'fsaPy', 'taxMode', 'fedTaxOv', 'ytdFedTaxOv', 'ytdNetOv'].every((k) => fk(k)) &&
+  !!form().querySelector('[data-list="earn"][data-f="units"]') && !!form().querySelector('select[data-list="deposits"][data-f="type"]') && !!form().querySelector('[data-list="timeOff"][data-f="end"]'),
+  ['empDba', 'k401Py', 'taxMode', 'fedTaxOv'].map((k) => k + ':' + !!fk(k)).join(' '));
+const empLines = [...doc().querySelector('.mg > div').children].slice(0, 3).map((x) => x.textContent).join(' / ');
+ok('the DBA prints under the employer name', empLines === 'Sample Academy Charter School / DBA: Sample Learning Co / 100 Sample Blvd, Sampletown, NY 11000', empLines);
+ok('a Units column in both earnings tables, with the units this period and for the year', head('Current Hours and Earnings') === 'Description|Earnings Range|Rate|Hours|Units|Earnings' && cells('Current Hours and Earnings', 'Stipend') === 'Stipend|' + rg + '|||4.00|200.00' &&
+  cells('Current Hours and Earnings', 'Gross Pay') === 'Gross Pay|||||' + n2(c6.gross) && head('YTD Hours and Earnings') === 'Description|Hours|Units|Earnings' && cells('YTD Hours and Earnings', 'Stipend') === 'Stipend||' + n2(4 * c6.per) + '|' + n2(200 * c6.per),
+  [head('Current Hours and Earnings'), cells('Current Hours and Earnings', 'Stipend'), cells('YTD Hours and Earnings', 'Stipend')].join(' / '));
+const k4 = c6.preList.findIndex((x) => /401/.test(x.lbl)), taxPanel = () => [...doc().querySelectorAll('.pb')].find((x) => x.querySelector('.bar').textContent === 'Taxes and Deductions');
+ok('a Plan Year column on the taxes and deductions, filled for the before-tax deductions only', head('Taxes and Deductions') === 'Description|Current|Plan Year|Year-to-Date' && cells('Taxes and Deductions', '401(k) Pre-Tax') === '401(k) Pre-Tax|100.00|1,500.00|' + n2(c6.ytdPre[k4].amt) &&
+  cells('Taxes and Deductions', 'Total Before-Tax Deductions') === 'Total Before-Tax Deductions|150.00|2,400.00|' + n2(c6.ytdPre.reduce((t, x) => t + x.amt, 0)) && /^Federal Income Tax\|[\d,.]+\|\|[\d,.]+$/.test(cells('Taxes and Deductions', 'Federal Income Tax')) &&
+  [...taxPanel().querySelectorAll('tr.sub td')].every((td) => td.colSpan === 4),
+  [head('Taxes and Deductions'), cells('Taxes and Deductions', '401(k) Pre-Tax'), cells('Taxes and Deductions', 'Total Before-Tax Deductions'), cells('Taxes and Deductions', 'Federal Income Tax')].join(' / '));
+ok('more deposit accounts: each gets its amount, the direct deposit account the rest, and the total is the net pay', cells('Direct Deposit', 'Checking') === 'Checking|XXXXXX6789|' + n2(c6.net - 500) && cells('Direct Deposit', 'Savings') === 'Savings|XXXXXX1234|500.00' && cells('Direct Deposit', 'Total') === 'Total||' + n2(c6.net),
+  [cells('Direct Deposit', 'Checking'), cells('Direct Deposit', 'Savings'), cells('Direct Deposit', 'Total')].join(' / '));
+ok('time off: an end balance typed is printed as typed', cells('Time Off', 'Sick') === 'Sick|40.00|3.08|8.00|0.00|36.00', cells('Time Off', 'Sick'));
+const depAmt = form().querySelector('[data-list="deposits"][data-f="amt"]'); depAmt.value = String(Math.round(c6.net + 100)); depAmt.dispatchEvent(new Event('input', { bubbles: true })); await sleep(1000);
+ok('deposit accounts over the net pay: a warning beside the figures, and the direct deposit account gets nothing', /The other deposit accounts add up to \$[\d,.]+ more than the net pay/.test(text(form())) && cells('Direct Deposit', 'Checking') === 'Checking|XXXXXX6789|0.00',
+  cells('Direct Deposit', 'Checking') + ' / ' + ((text(form()).match(/The other deposit[^.]*/) || [''])[0]));
+depAmt.value = '500'; depAmt.dispatchEvent(new Event('input', { bubbles: true })); await sleep(800);
+// typed taxes, switched on in the form
+const cAuto = calc(), tm = fk('taxMode'); tm.value = 'manual'; tm.dispatchEvent(new Event('change', { bubbles: true })); await sleep(1400);
+ok('typed taxes start from the worked-out ones', P().taxLines.length === cAuto.taxes.length && P().taxLines.every((r, i) => r.label === cAuto.taxes[i].lbl && r.amt === cAuto.taxes[i].amt.toFixed(2) && r.ytd === '') &&
+  form().querySelectorAll('[data-list="taxLines"][data-f="amt"]').length === cAuto.taxes.length, JSON.stringify(P().taxLines).slice(0, 220));
+const tIn = (i, f) => form().querySelector(`[data-list="taxLines"][data-i="${i}"][data-f="${f}"]`), mi = P().taxLines.findIndex((r) => r.label === 'Medicare');
+let e1 = tIn(0, 'amt'); e1.value = '400'; e1.dispatchEvent(new Event('input', { bubbles: true }));
+e1 = tIn(mi, 'ytd'); e1.value = '1000'; e1.dispatchEvent(new Event('input', { bubbles: true })); await sleep(1300);
+const cT = calc(), tSum = P().taxLines.reduce((t, r) => t + Number(r.amt), 0);
+ok('typed taxes replace the worked-out ones and the net pay follows', cT.taxTyped && Math.abs(cT.taxTotal - tSum) < 0.001 && Math.abs(cT.net - (cT.gross - tSum - cT.preTotal - cT.postTotal)) < 0.001 &&
+  cells('Taxes and Deductions', 'Federal Income Tax') === 'Federal Income Tax|400.00||' + n2(400 * cT.per) && cells('Taxes and Deductions', 'Medicare') === 'Medicare|' + n2(Number(P().taxLines[mi].amt)) + '||1,000.00' &&
+  cells('Direct Deposit', 'Total') === 'Total||' + n2(cT.net) && /The taxes are as entered from a pay stub/.test(text(doc().body)),
+  [cells('Taxes and Deductions', 'Federal Income Tax'), cells('Taxes and Deductions', 'Medicare'), cT.net].join(' / '));
+const cC = calc(Object.assign({}, P(), { style: 'classic' }));
+ok('the other layouts keep the worked-out taxes and print no units, plan year or other accounts', !cC.taxTyped && Math.abs(cC.taxTotal - cAuto.taxTotal) < 0.001 && cC.E.every((e) => e.units == null) && cC.preList.every((x) => x.py == null) && !cC.deposits.length,
+  [cC.taxTyped, cC.taxTotal, cAuto.taxTotal].join(' / '));
+for (const [k, v] of [['fedTaxOv', '3000'], ['ytdFedTaxOv', '70000'], ['ytdNetOv', '55555.55']]) { const el = fk(k); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }
+await sleep(1300);
+ok('the totals typed print as typed: federal taxable gross this period and for the year, and the year-to-date net pay', cells('Current Hours and Earnings', 'Fed Taxable Gross') === 'Fed Taxable Gross|||||3,000.00' && cells('YTD Hours and Earnings', 'Fed Taxable Gross') === 'Fed Taxable Gross|||70,000.00' &&
+  cells('Taxes and Deductions', 'Net Pay') === 'Net Pay|' + n2(calc().net) + '||55,555.55', [cells('Current Hours and Earnings', 'Fed Taxable Gross'), cells('YTD Hours and Earnings', 'Fed Taxable Gross'), cells('Taxes and Deductions', 'Net Pay')].join(' / '));
+ok('with all of it the statement still fits on one page', doc().querySelector('.pg').offsetHeight <= 1060, doc().querySelector('.pg').offsetHeight);
+const dbaPdf = await savePdf();
+Object.assign(P(), blank); await MTBuild.open('pay'); await sleep(800);
+st = await drop(new File([dbaPdf], 'pay-statement-dba.pdf', { type: 'application/pdf' })); R = P();
+ok('read back with a DBA line: the employer name and address are not mixed with it', R.empName === 'Sample Academy Charter School' && R.empAddr === '100 Sample Blvd, Sampletown, NY 11000', R.empName + ' | ' + R.empAddr + ' | ' + st.slice(0, 160));
 
 // put the page back
 MTBuild.close(); URL.createObjectURL = oc; HTMLAnchorElement.prototype.click = realClick;

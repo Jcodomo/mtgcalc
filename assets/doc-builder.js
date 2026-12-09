@@ -1727,12 +1727,15 @@
         otHrs: '', otMult: '1.5', dtHrs: '', ptoHrs: '', holHrs: '', earn: [],
         fedFiling: 'single', fedStep2: false, fedCredit: '', fedOtherInc: '', fedDed: '', fedExtra: '',
         state: 'NY', nyFiling: 'single', nyAllow: '0', nyExtra: '', locality: 'none', nycAllow: '0', otherState: '', otherRate: '', otherSdiPct: '', otherSdiLbl: 'State disability',
-        k401: '', med: '', hsa: '', fsa: '', post: [], ytdMode: 'auto', ytdBase: '', ytdOt: '', ytdComm: '', ytdBonus: '', ytdOther: '', loc: '', jobTitle: '', acctType: 'Checking', benefits: [], timeOff: [],
+        k401: '', med: '', hsa: '', fsa: '', post: [], ytdMode: 'auto', ytdBase: '', ytdOt: '', ytdComm: '', ytdBonus: '', ytdOther: '', loc: '', jobTitle: '', acctType: 'Checking', benefits: [], timeOff: [], empDba: '', deposits: [], taxMode: 'auto', taxLines: [], k401Py: '', medPy: '', hsaPy: '', fsaPy: '', fedTaxOv: '', ytdFedTaxOv: '', ytdNetOv: '',
         rSs: '6.2', rSsCap: '184500', rMedi: '1.45', rMediAdd: '0.9', rMediAddOver: '200000', rSdiPct: '0.5', rSdiWeekCap: '0.60', rPflPct: '0.388', rPflCap: '354.53'};
     },
     ppy: function (s) { return PAY_PPY[s.freq] || 26; },
     period: function (s) { if (N(s.periodNo)) return Math.max(1, Math.min(B.pay.ppy(s), Math.round(N(s.periodNo)))); var d = parseDate(s.payDate) || parseDate(s.pEnd); if (!d) return 1; var day = Math.round((d - new Date(d.getFullYear(), 0, 1)) / 864e5) + 1; return Math.max(1, Math.min(B.pay.ppy(s), Math.round(day / (365 / B.pay.ppy(s))))); },
     calc: function (s) {
+      /* 57.56: what is typed for the earnings statement layout (units, taxes from a stub, plan year, more deposit accounts, printed
+         totals) counts only on that layout; the other three stay as worked out */
+      var st8 = s.style === 'statement', typed = function (v) { return v != null && String(v).trim() !== ''; };
       var ppy = B.pay.ppy(s), per = B.pay.period(s), prior = per - 1, hrs = N(s.hours), sal = s.payType === 'salary';
       var perPeriod = sal ? N(s.salary) / ppy : N(s.rate) * hrs, hourly = sal ? (hrs ? perPeriod / hrs : N(s.salary) / 2080) : N(s.rate);
       var ptoH = N(s.ptoHrs) + N(s.holHrs), pto = hourly * ptoH, regular = sal ? Math.max(0, perPeriod - pto) : perPeriod;
@@ -1742,7 +1745,7 @@
       if (ptoH) E.push({k: 'base', lbl: 'PTO / Holiday', hrs: ptoH, rate: hourly, amt: pto});
       if (N(s.otHrs)) E.push({k: 'ot', lbl: 'Overtime', hrs: N(s.otHrs), rate: hourly * (N(s.otMult) || 1.5), amt: ot});
       if (N(s.dtHrs)) E.push({k: 'ot', lbl: 'Double Time', hrs: N(s.dtHrs), rate: hourly * 2, amt: dt});
-      (s.earn || []).forEach(function (e) { if (N(e.amt)) E.push({k: kind(e.label || ''), lbl: e.label || 'Other Earnings', hrs: null, rate: null, amt: N(e.amt)}); });
+      (s.earn || []).forEach(function (e) { if (N(e.amt)) E.push({k: kind(e.label || ''), lbl: e.label || 'Other Earnings', hrs: null, rate: null, amt: N(e.amt), units: st8 && typed(e.units) ? N(e.units) : null}); });
       var gross = E.reduce(function (t, r) { return t + r.amt; }, 0);
       var k401 = N(s.k401), s125 = N(s.med) + N(s.hsa) + N(s.fsa), fedTaxable = Math.max(0, gross - k401 - s125), ficaTaxable = Math.max(0, gross - s125);
       var div = s.fedStep2 ? 2 : 1, filing = FED_SD[s.fedFiling] ? s.fedFiling : 'single';
@@ -1762,45 +1765,57 @@
         if (N(s.otherRate)) taxes.push({lbl: (s.otherState ? stateAbbr(s.otherState) + ' ' : 'State ') + 'Income Tax', amt: fedTaxable * N(s.otherRate) / 100});
         if (N(s.otherSdiPct)) taxes.push({lbl: s.otherSdiLbl || 'State disability', amt: gross * N(s.otherSdiPct) / 100});
       }
-      var preList = [[k401, '401(k) Pre-Tax'], [N(s.med), 'Medical (Sec. 125)'], [N(s.hsa), 'HSA'], [N(s.fsa), 'FSA']].filter(function (x) { return x[0]; }).map(function (x) { return {lbl: x[1], amt: x[0]}; });
+      /* the taxes as typed from a stub replace the worked-out ones, and the net pay follows; a blank year to date is this period x the period number */
+      var tLines = st8 && s.taxMode === 'manual' ? (s.taxLines || []).filter(function (r) { return r && (String(r.label || '').trim() || typed(r.amt) || typed(r.ytd)); }) : [];
+      if (tLines.length) taxes = tLines.map(function (r) { return {lbl: String(r.label || '').trim() || 'Tax', amt: N(r.amt), ytdTyped: typed(r.ytd) ? N(r.ytd) : null}; });
+      var preList = [[k401, '401(k) Pre-Tax', s.k401Py], [N(s.med), 'Medical (Sec. 125)', s.medPy], [N(s.hsa), 'HSA', s.hsaPy], [N(s.fsa), 'FSA', s.fsaPy]].filter(function (x) { return x[0] || (st8 && typed(x[2])); }).map(function (x) { return {lbl: x[1], amt: x[0], py: st8 && typed(x[2]) ? N(x[2]) : null}; });
       var postList = (s.post || []).filter(function (p) { return N(p.amt); }).map(function (p) { return {lbl: p.label || 'Deduction', amt: N(p.amt)}; });
       var sum = function (a) { return a.reduce(function (t, x) { return t + x.amt; }, 0); }, taxTotal = sum(taxes), preTotal = sum(preList), postTotal = sum(postList), net = gross - taxTotal - preTotal - postTotal;
       var auto = s.ytdMode !== 'manual', cur = {base: 0, ot: 0, comm: 0, bonus: 0, other: 0}; E.forEach(function (e) { cur[e.k] += e.amt; });
       var ytdE = {}; ['base', 'ot', 'comm', 'bonus', 'other'].forEach(function (k) { ytdE[k] = auto ? cur[k] * per : N(s['ytd' + k.charAt(0).toUpperCase() + k.slice(1)]); });
       var ytdGross = ytdE.base + ytdE.ot + ytdE.comm + ytdE.bonus + ytdE.other, scale = gross && !auto ? ytdGross / (gross * per) : 1;
-      var yt = function (a) { return a.map(function (t) { return {lbl: t.lbl, amt: t.amt * per * scale}; }); }, ytdTax = yt(taxes), ytdPre = yt(preList), ytdPost = yt(postList);
-      var ytdNet = ytdGross - sum(ytdTax) - sum(ytdPre) - sum(ytdPost);
+      var yt = function (a) { return a.map(function (t) { return {lbl: t.lbl, amt: t.ytdTyped != null ? t.ytdTyped : t.amt * per * scale}; }); }, ytdTax = yt(taxes), ytdPre = yt(preList), ytdPost = yt(postList);
+      var ytdNet = st8 && typed(s.ytdNetOv) ? N(s.ytdNetOv) : ytdGross - sum(ytdTax) - sum(ytdPre) - sum(ytdPost);
+      /* more deposit accounts: each takes the amount typed, the direct deposit account takes the rest of the net pay */
+      var digits = function (v) { return String(v == null ? '' : v).replace(/[^0-9]/g, ''); };
+      var deps = st8 ? (s.deposits || []).filter(function (r) { return r && (digits(r.last4) || N(r.amt)); }).map(function (r) { return {type: r.type || 'Checking', last4: digits(r.last4).slice(-4), amt: N(r.amt)}; }) : [];
       /* each earnings row's YTD: its share of its kind's YTD */
       E.forEach(function (e) { e.ytd = cur[e.k] ? ytdE[e.k] * e.amt / cur[e.k] : 0; });
-      return {E: E, gross: gross, fedTaxable: fedTaxable, ytdFedTaxable: fedTaxable * per * scale, hourly: hourly, taxes: taxes, preList: preList, postList: postList, taxTotal: taxTotal, preTotal: preTotal, postTotal: postTotal, net: net, per: per, ppy: ppy, ytdE: ytdE, ytdGross: ytdGross, ytdTax: ytdTax, ytdPre: ytdPre, ytdPost: ytdPost, ytdTaxTotal: sum(ytdTax), ytdNet: ytdNet, annual: gross * ppy};
+      return {E: E, gross: gross, fedTaxable: st8 && typed(s.fedTaxOv) ? N(s.fedTaxOv) : fedTaxable, ytdFedTaxable: st8 && typed(s.ytdFedTaxOv) ? N(s.ytdFedTaxOv) : fedTaxable * per * scale, taxTyped: tLines.length > 0, deposits: deps, depRest: net - sum(deps), hourly: hourly, taxes: taxes, preList: preList, postList: postList, taxTotal: taxTotal, preTotal: preTotal, postTotal: postTotal, net: net, per: per, ppy: ppy, ytdE: ytdE, ytdGross: ytdGross, ytdTax: ytdTax, ytdPre: ytdPre, ytdPost: ytdPost, ytdTaxTotal: sum(ytdTax), ytdNet: ytdNet, annual: gross * ppy};
     },
     form: function () {
       var b = 'pay', s = drafts[b], sal = s.payType === 'salary', st8 = s.style === 'statement', list = function (k, title, add, ph) { return '<fieldset><legend>' + title + '</legend><div class="list">' + (s[k] || []).map(function (r, i) { return '<div class="g" style="grid-template-columns:1fr 130px auto;margin-bottom:5px"><input list="mtBpay' + k + '" data-b="pay" data-list="' + k + '" data-i="' + i + '" data-f="label" value="' + esc(r.label) + '" aria-label="Description" placeholder="' + ph + '" autocomplete="off"><input inputmode="decimal" data-b="pay" data-list="' + k + '" data-i="' + i + '" data-f="amt" value="' + esc(r.amt) + '" placeholder="0.00" aria-label="Amount this period"><button type="button" class="x" data-a="rm" data-b="pay" data-list="' + k + '" data-i="' + i + '" aria-label="Remove">×</button></div>'; }).join('') + '</div><button type="button" class="btn" data-a="add" data-b="pay" data-list="' + k + '">' + add + '</button></fieldset>'; };
       return dropZone('payfile', 'Drop a pay stub', 'Reads the employer, employee, pay date, period, rate, hours, gross and year-to-date earnings.') +
         '<fieldset><legend>Layout</legend><div class="g">' + field(b, 'style', 'Style', {type: 'select', options: PAY_STYLES, wide: 1}) + '</div>' + (st8 ? '<p class="note" style="margin:6px 0 0">This layout always prints DRAFT across the page and says the employer did not issue it - it has no setting to turn that off.</p>' : '') + '</fieldset>' + logoBlock(b) +
-        '<fieldset><legend>Employer</legend><div class="g">' + field(b, 'empName', 'Employer name', {wide: 1}) + field(b, 'empAddr', 'Employer address', {wide: 1, addrLine: 1}) + field(b, 'empEin', 'EIN') + field(b, 'empPhone', 'Phone') + '</div></fieldset>' +
+        '<fieldset><legend>Employer</legend><div class="g">' + field(b, 'empName', 'Employer name', {wide: 1}) + (st8 ? field(b, 'empDba', 'Doing business as (DBA)', {wide: 1}) : '') + field(b, 'empAddr', 'Employer address', {wide: 1, addrLine: 1}) + field(b, 'empEin', 'EIN') + field(b, 'empPhone', 'Phone') + '</div></fieldset>' +
         '<fieldset><legend>Employee</legend><div class="g">' + field(b, 'eeName', 'Employee name', {wide: 1}) + field(b, 'eeAddr', 'Employee address', {wide: 1, addrLine: 1}) + field(b, 'eeSsn', 'SSN (last 4 only)', {ph: '1234'}) + field(b, 'eeId', 'Employee ID') + field(b, 'dept', 'Department / title') + field(b, 'deposit', 'Direct deposit account (last 4)', {ph: '6789'}) + (st8 ? field(b, 'acctType', 'Deposit account type', {type: 'select', options: ['Checking', 'Savings']}) + field(b, 'loc', 'Location') + field(b, 'jobTitle', 'Business title') : '') + '</div></fieldset>' +
         '<fieldset><legend>Pay period</legend><div class="g">' + field(b, 'freq', 'Pay frequency', {type: 'select', options: ['Weekly', 'Bi-Weekly', 'Semi-Monthly', 'Monthly']}) + field(b, 'payType', 'Paid', {type: 'select', options: [['hourly', 'Hourly'], ['salary', 'Salary']]}) +
         field(b, 'pStart', 'Period start', {type: 'date'}) + field(b, 'pEnd', 'Period end', {type: 'date'}) + field(b, 'payDate', 'Pay date', {type: 'date'}) + field(b, 'periodNo', 'Pay period # of the year (blank = from the pay date)', {ph: String(B.pay.period(s))}) + field(b, 'checkNo', 'Check / advice #') + '</div></fieldset>' +
         '<fieldset><legend>Earnings this period</legend><div class="g">' + (sal ? field(b, 'salary', 'Annual salary', {type: 'money'}) : field(b, 'rate', 'Hourly rate', {type: 'money'})) + field(b, 'hours', 'Hours this period') +
         field(b, 'otHrs', 'Overtime hours') + field(b, 'otMult', 'Overtime multiplier') + field(b, 'dtHrs', 'Double-time hours') + field(b, 'ptoHrs', 'PTO hours') + field(b, 'holHrs', 'Holiday hours') + '</div><div id="mtBpay"></div></fieldset>' +
-        list('earn', 'Other earnings this period (commission, bonus, tips…)', '+ Add earnings', 'Commission') + '<datalist id="mtBpayearn"><option value="Commission"><option value="Bonus"><option value="Tips"><option value="Shift differential"><option value="Retro pay"><option value="Reimbursement"></datalist>' +
-        '<fieldset><legend>Withholding</legend><div class="g">' + field(b, 'fedFiling', 'Federal filing status', {type: 'select', options: [['single', 'Single / MFS'], ['mfj', 'Married filing jointly'], ['hoh', 'Head of household']]}) + field(b, 'fedStep2', 'W-4 Step 2 (two jobs) checked', {type: 'check'}) +
+        (st8 ? payRowsForm(s, 'earn', 'Other earnings this period (commission, bonus, tips…)', [['label', 'Description', '1fr', {list: 'mtBpayearn', ph: 'Commission'}], ['units', 'Units', '70px', {ph: ''}], ['amt', 'This period', '110px']], null, '+ Add earnings', 'Units (pieces, shifts, miles) print in their own column - leave them blank if there are none.') : list('earn', 'Other earnings this period (commission, bonus, tips…)', '+ Add earnings', 'Commission')) + '<datalist id="mtBpayearn"><option value="Commission"><option value="Bonus"><option value="Tips"><option value="Shift differential"><option value="Retro pay"><option value="Reimbursement"></datalist>' +
+        '<fieldset><legend>Withholding</legend><div class="g">' + (st8 ? field(b, 'taxMode', 'Tax amounts', {type: 'select', options: [['auto', 'Work them out from these settings'], ['manual', 'Enter them (from a real stub)']], wide: 1}) : '') + field(b, 'fedFiling', 'Federal filing status', {type: 'select', options: [['single', 'Single / MFS'], ['mfj', 'Married filing jointly'], ['hoh', 'Head of household']]}) + field(b, 'fedStep2', 'W-4 Step 2 (two jobs) checked', {type: 'check'}) +
         field(b, 'fedCredit', 'W-4 Step 3 credits ($/yr)', {type: 'money'}) + field(b, 'fedOtherInc', 'W-4 Step 4a other income', {type: 'money'}) + field(b, 'fedDed', 'W-4 Step 4b deductions', {type: 'money'}) + field(b, 'fedExtra', 'Extra federal per period', {type: 'money'}) +
         field(b, 'state', 'State tax', {type: 'select', options: [['NY', 'New York (state tables, SDI, PFL)'], ['other', 'Another state - flat rate'], ['none', 'No state income tax']], wide: 1}) +
         (s.state === 'NY' ? field(b, 'nyFiling', 'NY filing status', {type: 'select', options: [['single', 'Single'], ['mfj', 'Married']]}) + field(b, 'nyAllow', 'NY allowances (IT-2104)') + field(b, 'locality', 'Locality', {type: 'select', options: [['none', 'None - NY State only'], ['nyc', 'New York City resident'], ['yonkers', 'Yonkers resident']]}) + (s.locality === 'nyc' ? field(b, 'nycAllow', 'NYC allowances') : '') + field(b, 'nyExtra', 'Extra NY per period', {type: 'money'}) : '') +
         (s.state === 'other' ? field(b, 'otherState', 'State', {list: STATE_NAMES}) + field(b, 'otherRate', 'State income tax (% of taxable pay)', {type: 'pct'}) + field(b, 'otherSdiLbl', 'Other state deduction label', {list: ['State disability', 'SUI / SDI', 'Paid family leave', 'Local income tax']}) + field(b, 'otherSdiPct', 'Its rate (% of gross)', {type: 'pct'}) : '') + '</div></fieldset>' +
-        '<fieldset><legend>Deductions before tax</legend><div class="g">' + field(b, 'k401', '401(k)', {type: 'money'}) + field(b, 'med', 'Medical / dental (Sec. 125)', {type: 'money'}) + field(b, 'hsa', 'HSA', {type: 'money'}) + field(b, 'fsa', 'FSA', {type: 'money'}) + '</div></fieldset>' +
+        (st8 && s.taxMode === 'manual' ? payRowsForm(s, 'taxLines', 'Taxes as on the stub', [['label', 'Tax', '1fr'], ['amt', 'This period', '96px'], ['ytd', 'Year to date', '96px', {ph: 'auto'}]], null, '+ Add tax', 'These replace the worked-out taxes on this layout, and the net pay follows. A blank year to date is this period x the pay period number.') : '') +
+        '<fieldset><legend>Deductions before tax</legend><div class="g">' + field(b, 'k401', '401(k)', {type: 'money'}) + field(b, 'med', 'Medical / dental (Sec. 125)', {type: 'money'}) + field(b, 'hsa', 'HSA', {type: 'money'}) + field(b, 'fsa', 'FSA', {type: 'money'}) +
+        (st8 ? field(b, 'k401Py', '401(k) plan year to date', {type: 'money'}) + field(b, 'medPy', 'Medical plan year to date', {type: 'money'}) + field(b, 'hsaPy', 'HSA plan year to date', {type: 'money'}) + field(b, 'fsaPy', 'FSA plan year to date', {type: 'money'}) : '') + '</div>' +
+        (st8 ? '<p class="note" style="margin:6px 0 0">A plan year to date prints in a Plan Year column - for a plan year that does not start in January. Blank = not printed.</p>' : '') + '</fieldset>' +
         list('post', 'Deductions after tax', '+ Add deduction', 'Roth 401(k)') + '<datalist id="mtBpaypost"><option value="Roth 401(k)"><option value="401(k) loan"><option value="Union dues"><option value="Garnishment"><option value="Life insurance"><option value="Charity"></datalist>' +
         (st8 ? payRowsForm(s, 'benefits', 'Company-paid benefits', [['label', 'Benefit', '1fr'], ['amt', 'This period', '96px'], ['ytd', 'Year to date', '96px']], ['tax', 'Taxable'], '+ Add benefit', 'Printed on the statement only - not added to the pay, the taxes or the deductions.') +
-          payRowsForm(s, 'timeOff', 'Time off balances (hours)', [['label', 'Plan', '1fr'], ['start', 'Start', '64px'], ['earned', '+ Earned', '64px'], ['taken', '- Taken', '64px'], ['adj', '+ Adj.', '64px']], null, '+ Add time off plan', 'The end balance is worked out: start + earned - taken + adjustment.') : '') +
+          payRowsForm(s, 'timeOff', 'Time off balances (hours)', [['label', 'Plan', '1fr'], ['start', 'Start', '58px'], ['earned', '+ Earned', '58px'], ['taken', '- Taken', '58px'], ['adj', '+ Adj.', '58px'], ['end', 'End', '58px', {ph: 'auto'}]], null, '+ Add time off plan', 'The end balance is worked out (start + earned - taken + adjustment) unless you type it.') +
+          payRowsForm(s, 'deposits', 'More deposit accounts', [['type', 'Type', '96px', {opts: ['Checking', 'Savings']}], ['last4', 'Account (last 4)', '1fr', {ph: '1234'}], ['amt', 'Amount', '96px']], null, '+ Add deposit account', 'Each of these gets the amount typed; the direct deposit account under Employee gets the rest of the net pay.') : '') +
         '<fieldset><legend>Year to date</legend><div class="g">' + field(b, 'ytdMode', 'Year-to-date figures', {type: 'select', options: [['auto', 'This period x the pay period number'], ['manual', 'Enter them (from a real stub)']], wide: 1}) +
         (s.ytdMode === 'manual' ? field(b, 'ytdBase', 'YTD regular / salary', {type: 'money'}) + field(b, 'ytdOt', 'YTD overtime', {type: 'money'}) + field(b, 'ytdComm', 'YTD commission', {type: 'money'}) + field(b, 'ytdBonus', 'YTD bonus', {type: 'money'}) + field(b, 'ytdOther', 'YTD other', {type: 'money'}) : '') + '</div>' +
+        (st8 ? '<div class="g" style="margin-top:8px">' + field(b, 'fedTaxOv', 'Fed taxable gross this period', {type: 'money'}) + field(b, 'ytdFedTaxOv', 'Fed taxable gross YTD', {type: 'money'}) + field(b, 'ytdNetOv', 'Net pay YTD', {type: 'money'}) + '</div>' +
+          '<p class="note" style="margin:6px 0 0">Blank = worked out. A figure typed here is printed as typed - nothing else is worked out from it.</p>' : '') +
         '<div class="row" style="margin-top:8px"><button type="button" class="btn" data-a="payToCalc">Send to the Income Calculator employment record</button></div></fieldset>' +
         '<details><summary class="note" style="cursor:pointer;margin:0 0 8px">Tax rate table - 2026 figures; edit each January</summary><fieldset><div class="g">' + field(b, 'rSs', 'Social Security %', {type: 'pct'}) + field(b, 'rSsCap', 'SS wage base', {type: 'money'}) + field(b, 'rMedi', 'Medicare %', {type: 'pct'}) + field(b, 'rMediAdd', 'Additional Medicare %', {type: 'pct'}) + field(b, 'rMediAddOver', 'Additional Medicare over', {type: 'money'}) +
         field(b, 'rSdiPct', 'NY SDI %', {type: 'pct'}) + field(b, 'rSdiWeekCap', 'NY SDI weekly cap', {type: 'money'}) + field(b, 'rPflPct', 'NY PFL %', {type: 'pct'}) + field(b, 'rPflCap', 'NY PFL annual cap', {type: 'money'}) + '</div></fieldset></details>';
     },
-    side: function () { var c = B.pay.calc(drafts.pay), el = $('mtBpay'); if (el) el.innerHTML = '<div class="kv"><span>Gross pay</span><b>' + usd(c.gross) + '</b><span>Taxes</span><b>' + usd(c.taxTotal) + '</b><span>Deductions</span><b>' + usd(c.preTotal + c.postTotal) + '</b><span>Net pay</span><b>' + usd(c.net) + '</b><span>Period ' + c.per + ' of ' + c.ppy + ' - YTD gross</span><b>' + usd(c.ytdGross) + '</b><span>Annualized gross</span><b>' + usd(c.annual) + '</b></div>'; },
+    side: function () { var c = B.pay.calc(drafts.pay), el = $('mtBpay'); if (el) el.innerHTML = '<div class="kv"><span>Gross pay</span><b>' + usd(c.gross) + '</b><span>Taxes</span><b>' + usd(c.taxTotal) + '</b><span>Deductions</span><b>' + usd(c.preTotal + c.postTotal) + '</b><span>Net pay</span><b>' + usd(c.net) + '</b><span>Period ' + c.per + ' of ' + c.ppy + ' - YTD gross</span><b>' + usd(c.ytdGross) + '</b><span>Annualized gross</span><b>' + usd(c.annual) + '</b></div>' + (c.depRest < -0.004 ? '<p class="note" style="color:#c62828;margin:6px 0 0">The other deposit accounts add up to ' + usd(-c.depRest) + ' more than the net pay - lower them.</p>' : ''); },
     doc: function (s) {
       var c = B.pay.calc(s), st = s.style || 'classic', d = function (x) { return esc(when(x, slashDate)) || '-'; }, m = function (v) { return usd(v); };
       var earnRows = c.E.map(function (e) { return '<tr><td>' + esc(e.lbl) + '</td><td class="n">' + (e.rate ? m(e.rate) : '') + '</td><td class="n">' + (e.hrs ? (+e.hrs).toFixed(2) : '') + '</td><td class="n">' + m(e.amt) + '</td><td class="n">' + m(e.ytd) + '</td></tr>'; }).join('');
@@ -1815,7 +1830,7 @@
       var taxT = '<table class="t"><thead><tr><th>Taxes</th><th class="n">Current</th><th class="n">Year to date</th></tr></thead><tbody>' + dedRows(c.taxes, c.ytdTax) + '<tr class="tot"><td>Total taxes</td><td class="n">' + m(c.taxTotal) + '</td><td class="n">' + m(c.ytdTaxTotal) + '</td></tr></tbody></table>';
       var dedT = c.preList.length || c.postList.length ? '<table class="t"><thead><tr><th>Deductions</th><th class="n">Current</th><th class="n">Year to date</th></tr></thead><tbody>' + dedRows(c.preList, c.ytdPre) + dedRows(c.postList, c.ytdPost) + '</tbody></table>' : '';
       var netBox = '<div class="net"><div><b>Net pay</b><div class="sm">Year-to-date net ' + m(c.ytdNet) + ' &middot; gross ' + m(c.ytdGross) + (s.deposit ? ' &middot; Direct deposit to account ending ' + esc(String(s.deposit).replace(/\D/g, '').slice(-4)) : '') + '</div></div><div class="nv">' + m(c.net) + '</div></div>';
-      var foot = '<p class="ft">Prepared as a worksheet illustration. Federal withholding uses the IRS Publication 15-T annualised percentage method' + (s.state === 'NY' ? '; New York State, New York City and Yonkers use the annual tables with the allowances shown. NY disability is capped at ' + m(s.rSdiWeekCap) + ' a week and Paid Family Leave at ' + m(s.rPflCap) + ' a year' : s.state === 'other' ? '; state tax is a flat rate as entered' : '') + '. Confirm the current tables before relying on the withholding figures.</p>';
+      var foot = c.taxTyped ? '<p class="ft">Prepared as a worksheet illustration. The taxes are as entered from a pay stub, not worked out from the withholding tables.</p>' : '<p class="ft">Prepared as a worksheet illustration. Federal withholding uses the IRS Publication 15-T annualised percentage method' + (s.state === 'NY' ? '; New York State, New York City and Yonkers use the annual tables with the allowances shown. NY disability is capped at ' + m(s.rSdiWeekCap) + ' a week and Paid Family Leave at ' + m(s.rPflCap) + ' a year' : s.state === 'other' ? '; state tax is a flat rate as entered' : '') + '. Confirm the current tables before relying on the withholding figures.</p>';
       if (st === 'statement') return payStatementDoc(s, c, foot);
       if (st === 'modern') return page('cal', logoHead(s, emp, hdr, 'ph m') + eeTbl + '<div class="cols"><div>' + earnT + '</div><div>' + taxT + dedT + '</div></div>' + netBox + foot, CSS_PAY + CSS_LOGO);
       if (st === 'compact') return page('cal', '<div class="cmp">' + logoHead(s, emp, hdr, 'ph c') + eeTbl + '<div class="cols"><div>' + earnT + '</div><div>' + taxT + dedT + '</div></div>' + netBox + foot + '</div><div class="cut">detach here</div>', CSS_PAY + CSS_LOGO);
@@ -1836,7 +1851,11 @@
       (arr.length ? '<div class="g note" style="grid-template-columns:' + grid + ';margin:0 0 4px">' + cols.map(function (c) { return '<span>' + c[1] + '</span>'; }).join('') + (chk ? '<span></span>' : '') + '<span></span></div>' : '') +
       '<div class="list">' + arr.map(function (r, i) {
         var a = ' data-b="pay" data-list="' + k + '" data-i="' + i + '"';
-        return '<div class="g" style="grid-template-columns:' + grid + ';margin-bottom:5px">' + cols.map(function (c, ci) { return '<input' + a + ' data-f="' + c[0] + '"' + (ci ? ' inputmode="decimal" placeholder="0.00"' : ' placeholder="' + c[1] + '"') + ' value="' + esc(r[c[0]] == null ? '' : r[c[0]]) + '" aria-label="' + c[1] + '" autocomplete="off">'; }).join('') +
+        return '<div class="g" style="grid-template-columns:' + grid + ';margin-bottom:5px">' + cols.map(function (c, ci) {
+          var o = c[3] || {};
+          if (o.opts) return '<select' + a + ' data-f="' + c[0] + '" aria-label="' + c[1] + '">' + o.opts.map(function (x) { return '<option' + (String(r[c[0]] || o.opts[0]) === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>';
+          return '<input' + a + ' data-f="' + c[0] + '"' + (o.list ? ' list="' + o.list + '"' : '') + (ci ? ' inputmode="decimal"' : '') + ' placeholder="' + esc(o.ph != null ? o.ph : ci ? '0.00' : c[1]) + '" value="' + esc(r[c[0]] == null ? '' : r[c[0]]) + '" aria-label="' + c[1] + '" autocomplete="off">';
+        }).join('') +
           (chk ? '<label class="ck"><input type="checkbox"' + a + ' data-f="' + chk[0] + '"' + (r[chk[0]] ? ' checked' : '') + '><span>' + chk[1] + '</span></label>' : '') +
           '<button type="button" class="x" data-a="rm"' + a + ' aria-label="Remove">×</button></div>';
       }).join('') + '</div><button type="button" class="btn" data-a="add" data-b="pay" data-list="' + k + '">' + add + '</button></fieldset>';
@@ -1848,6 +1867,7 @@
   var PAY_WM = '<img class="wm" alt="" aria-hidden="true" src="data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640"><text x="320" y="320" transform="rotate(-38 320 320)" text-anchor="middle" dominant-baseline="central" font-family="Arial, Helvetica, sans-serif" font-size="176" font-weight="700" letter-spacing="10" fill="#b71c1c" fill-opacity="0.15" stroke="#b71c1c" stroke-opacity="0.3" stroke-width="2">DRAFT</text></svg>') + '">';
   function payStatementDoc(s, c, foot) {
     var m = function (v) { return usd(v).replace(/^(-?)\$/, '$1'); }, d = function (x) { return esc(when(x, slashDate)) || ''; }, sal = s.payType === 'salary', auto = s.ytdMode !== 'manual';
+    var typed = function (v) { return v != null && String(v).trim() !== ''; };
     var kv = function (rows) { return '<table class="kv">' + rows.filter(function (r) { return r[1]; }).map(function (r) { return '<tr><td>' + r[0] + ':</td><td>' + r[1] + '</td></tr>'; }).join('') + '</table>'; };
     var panel = function (title, head, body) { return '<div class="pb"><div class="bar">' + title + '</div><table><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>'; };
     var th = function (a) { return a.map(function (x, i) { return '<th' + (i && x.charAt(0) !== '!' ? ' class="n"' : '') + '>' + x.replace(/^!/, '') + '</th>'; }).join(''); };
@@ -1855,14 +1875,16 @@
     var sub = function (t, n) { return '<tr class="sub"><td colspan="' + n + '">' + t + '</td></tr>'; };
     var rate = sal ? (N(s.salary) ? usd(N(s.salary)) + ' Annual' : '') : (N(s.rate) ? usd(N(s.rate)) + ' Hourly' : '');
     var ssn = s.eeSsn ? 'XXX-XX-' + esc(String(s.eeSsn).replace(/\D/g, '').slice(-4)) : '';
-    var emp = '<div class="en">' + esc(s.empName || 'Employer name') + '</div>' + (s.empAddr ? '<div>' + esc(s.empAddr) + '</div>' : '') + (s.empEin ? '<div>EIN ' + esc(s.empEin) + '</div>' : '') +
+    var emp = '<div class="en">' + esc(s.empName || 'Employer name') + '</div>' + (s.empDba ? '<div>DBA: ' + esc(s.empDba) + '</div>' : '') + (s.empAddr ? '<div>' + esc(s.empAddr) + '</div>' : '') + (s.empEin ? '<div>EIN ' + esc(s.empEin) + '</div>' : '') +
       kv([['Check No', esc(s.checkNo || '')], ['Check Date', d(s.payDate)], ['Pay Period', d(s.pStart) + ' - ' + d(s.pEnd)]]);
     var ee = '<div class="en">' + esc(s.eeName || 'Employee name') + '</div>' + (s.eeAddr ? '<div>' + esc(s.eeAddr) + '</div>' : '') +
       kv([['Employee ID', esc(s.eeId || '')], ['SSN', ssn], ['Department', esc(s.dept || '')], ['Location', esc(s.loc || '')], ['Pay Rate', rate], ['Business Title', esc(s.jobTitle || '')]]);
     var range = d(s.pStart) + ' - ' + d(s.pEnd);
-    var cur = panel('Current Hours and Earnings', th(['Description', '!Earnings Range', 'Rate', 'Hours', 'Earnings']),
-      c.E.map(function (e) { return row('', [esc(e.lbl), '!' + range, e.rate ? m(e.rate) : '', e.hrs ? (+e.hrs).toFixed(2) : '', m(e.amt)]); }).join('') +
-      row('tot', ['Gross Pay', '', '', '', m(c.gross)]) + row('tot', ['Fed Taxable Gross', '', '', '', m(c.fedTaxable)]));
+    /* a Units column when an earnings line has units */
+    var hasU = c.E.some(function (e) { return e.units != null; }), U = function (v) { return hasU ? [v] : []; };
+    var cur = panel('Current Hours and Earnings', th(['Description', '!Earnings Range', 'Rate', 'Hours'].concat(U('Units'), ['Earnings'])),
+      c.E.map(function (e) { return row('', [esc(e.lbl), '!' + range, e.rate ? m(e.rate) : '', e.hrs ? (+e.hrs).toFixed(2) : ''].concat(U(e.units != null ? m(e.units) : ''), [m(e.amt)])); }).join('') +
+      row('tot', ['Gross Pay', '', '', ''].concat(U(''), [m(c.gross)])) + row('tot', ['Fed Taxable Gross', '', '', ''].concat(U(''), [m(c.fedTaxable)])));
     var fil = ({single: 'Single', mfj: 'Married', hoh: 'Head of Household'}[s.fedFiling] || 'Single') + (s.fedStep2 ? ' (Step 2)' : ''), ny = s.state === 'NY', oth = s.state === 'other';
     var wh = panel('Tax Withholding', th(['Description', 'Federal', ny ? 'NY State' : oth ? esc(stateAbbr(s.otherState) || 'State') : 'State']),
       row('', ['Marital Status', fil, ny ? (s.nyFiling === 'mfj' ? 'Married' : 'Single') : oth ? (N(s.otherRate) || 0) + '%' : 'None']) +
@@ -1870,26 +1892,32 @@
       row('', ['Deductions', m(N(s.fedDed)), '']) + row('', ['Addl. Amt.', m(N(s.fedExtra)), ny ? m(N(s.nyExtra)) : '']));
     /* the year to date: each row of this period, then a kind with a year to date but nothing this period (typed from a real stub) */
     var seen = {}, LBL = {base: sal ? 'Salary' : 'Regular', ot: 'Overtime', comm: 'Commission', bonus: 'Bonus', other: 'Other Earnings'};
-    var yr = c.E.map(function (e) { seen[e.k] = 1; return row('', [esc(e.lbl), auto && e.hrs ? m(e.hrs * c.per) : '', m(e.ytd)]); }).join('') +
-      Object.keys(LBL).filter(function (k) { return !seen[k] && c.ytdE[k] > 0; }).map(function (k) { return row('', [LBL[k], '', m(c.ytdE[k])]); }).join('');
-    var ytd = panel('YTD Hours and Earnings', th(['Description', 'Hours', 'Earnings']), yr + row('tot', ['Gross Pay', '', m(c.ytdGross)]) + row('tot', ['Fed Taxable Gross', '', m(c.ytdFedTaxable)]));
+    var yr = c.E.map(function (e) { seen[e.k] = 1; return row('', [esc(e.lbl), auto && e.hrs ? m(e.hrs * c.per) : ''].concat(U(auto && e.units != null ? m(e.units * c.per) : ''), [m(e.ytd)])); }).join('') +
+      Object.keys(LBL).filter(function (k) { return !seen[k] && c.ytdE[k] > 0; }).map(function (k) { return row('', [LBL[k], ''].concat(U(''), [m(c.ytdE[k])])); }).join('');
+    var ytd = panel('YTD Hours and Earnings', th(['Description', 'Hours'].concat(U('Units'), ['Earnings'])), yr + row('tot', ['Gross Pay', ''].concat(U(''), [m(c.ytdGross)])) + row('tot', ['Fed Taxable Gross', ''].concat(U(''), [m(c.ytdFedTaxable)])));
     var bl = (s.benefits || []).filter(function (x) { return x && (String(x.label || '').trim() || N(x.amt) || N(x.ytd)); }), ben = '';
     if (bl.length) {
       var part = function (list, title, tot) { var a = list.reduce(function (t, x) { return t + N(x.amt); }, 0), y = list.reduce(function (t, x) { return t + N(x.ytd); }, 0); return {a: a, y: y, h: sub(title, 3) + list.map(function (x) { return row('', [esc(x.label || 'Benefit'), m(N(x.amt)), m(N(x.ytd))]); }).join('') + row('tot', [tot, m(a), m(y)])}; };
       var bt = part(bl.filter(function (x) { return x.tax; }), 'Taxable Benefits', 'Total Taxable'), bn = part(bl.filter(function (x) { return !x.tax; }), 'Non-Taxable Benefits', 'Total Non-Taxable');
       ben = panel('Company-Paid Benefits', th(['Description', 'Current', 'Year-to-Date']), bt.h + bn.h + row('gt', ['Total Benefits', m(bt.a + bn.a), m(bt.y + bn.y)]));
     }
-    var lines = function (list, ytdList) { return list.map(function (t, i) { return row('', [esc(t.lbl), m(t.amt), m(ytdList[i].amt)]); }).join(''); };
+    /* a Plan Year column when a before-tax deduction has a plan year to date */
+    var hasPy = c.preList.some(function (x) { return x.py != null; }), P = function (a, py, y) { return hasPy ? [a, py, y] : [a, y]; }, nc = hasPy ? 4 : 3;
+    var lines = function (list, ytdList) { return list.map(function (t, i) { return row('', [esc(t.lbl)].concat(P(m(t.amt), t.py != null ? m(t.py) : '', m(ytdList[i].amt)))); }).join(''); };
     var sumY = function (a) { return a.reduce(function (t, x) { return t + x.amt; }, 0); };
-    var tx = panel('Taxes and Deductions', th(['Description', 'Current', 'Year-to-Date']),
-      sub('Taxes', 3) + lines(c.taxes, c.ytdTax) + row('tot', ['Total Taxes', m(c.taxTotal), m(c.ytdTaxTotal)]) +
-      sub('Before-Tax Deductions', 3) + lines(c.preList, c.ytdPre) + row('tot', ['Total Before-Tax Deductions', m(c.preTotal), m(sumY(c.ytdPre))]) +
-      sub('After-Tax Deductions', 3) + lines(c.postList, c.ytdPost) + row('tot', ['Total After-Tax Deductions', m(c.postTotal), m(sumY(c.ytdPost))]) +
-      row('tot', ['Total Deductions', m(c.preTotal + c.postTotal), m(sumY(c.ytdPre) + sumY(c.ytdPost))]) + row('gt', ['Net Pay', m(c.net), m(c.ytdNet)]));
-    var tl = (s.timeOff || []).filter(function (x) { return x && (String(x.label || '').trim() || N(x.start) || N(x.earned) || N(x.taken) || N(x.adj)); });
-    var to = tl.length ? panel('Time Off', th(['Description', 'Start Bal', '+Earned', '-Taken', '+Adj', 'End Bal']), tl.map(function (x) { var h = function (v) { return m(N(v)); }; return row('', [esc(x.label || 'Time off'), h(x.start), h(x.earned), h(x.taken), h(x.adj), h(N(x.start) + N(x.earned) - N(x.taken) + N(x.adj))]); }).join('')) : '';
+    var tx = panel('Taxes and Deductions', th(['Description'].concat(P('Current', 'Plan Year', 'Year-to-Date'))),
+      sub('Taxes', nc) + lines(c.taxes, c.ytdTax) + row('tot', ['Total Taxes'].concat(P(m(c.taxTotal), '', m(c.ytdTaxTotal)))) +
+      sub('Before-Tax Deductions', nc) + lines(c.preList, c.ytdPre) + row('tot', ['Total Before-Tax Deductions'].concat(P(m(c.preTotal), m(c.preList.reduce(function (t, x) { return t + (x.py || 0); }, 0)), m(sumY(c.ytdPre))))) +
+      sub('After-Tax Deductions', nc) + lines(c.postList, c.ytdPost) + row('tot', ['Total After-Tax Deductions'].concat(P(m(c.postTotal), '', m(sumY(c.ytdPost))))) +
+      row('tot', ['Total Deductions'].concat(P(m(c.preTotal + c.postTotal), '', m(sumY(c.ytdPre) + sumY(c.ytdPost))))) + row('gt', ['Net Pay'].concat(P(m(c.net), '', m(c.ytdNet)))));
+    var tl = (s.timeOff || []).filter(function (x) { return x && (String(x.label || '').trim() || N(x.start) || N(x.earned) || N(x.taken) || N(x.adj) || typed(x.end)); });
+    var to = tl.length ? panel('Time Off', th(['Description', 'Start Bal', '+Earned', '-Taken', '+Adj', 'End Bal']), tl.map(function (x) { var h = function (v) { return m(N(v)); }; return row('', [esc(x.label || 'Time off'), h(x.start), h(x.earned), h(x.taken), h(x.adj), h(typed(x.end) ? N(x.end) : N(x.start) + N(x.earned) - N(x.taken) + N(x.adj))]); }).join('')) : '';
     var last4 = String(s.deposit || '').replace(/\D/g, '').slice(-4);
-    var dd = last4 ? panel('Direct Deposit', th(['Account Type', '!Account No.', 'Deposit Amount']), row('', [esc(s.acctType || 'Checking'), '!XXXXXX' + esc(last4), m(c.net)]) + row('tot', ['Total', '', m(c.net)])) : '';
+    /* the direct deposit account takes what the other accounts leave; with no account number that rest is a check */
+    var ex = c.deposits || [], rest = Math.max(0, c.depRest), restOn = !!last4 || (ex.length > 0 && rest > 0.004);
+    var ddTot = (restOn ? rest : 0) + ex.reduce(function (t, x) { return t + x.amt; }, 0);
+    var dd = last4 || ex.length ? panel('Direct Deposit', th(['Account Type', '!Account No.', 'Deposit Amount']), (last4 ? row('', [esc(s.acctType || 'Checking'), '!XXXXXX' + esc(last4), m(rest)]) : restOn ? row('', ['Check', '', m(rest)]) : '') +
+      ex.map(function (x) { return row('', [esc(x.type), x.last4 ? '!XXXXXX' + esc(x.last4) : '', m(x.amt)]); }).join('') + row('tot', ['Total', '', m(ddTot)])) : '';
     var top = '<div class="sb"><div>' + (logoImg(s) || '') + '</div><div><div class="tt">DRAFT EARNINGS STATEMENT</div><div class="dm">DRAFT - NOT EMPLOYER-ISSUED</div></div></div>';
     var np = '<div class="np"><span>Pay period ' + c.per + ' of ' + c.ppy + ' &middot; ' + esc(s.freq) + (sal ? ' salary' : ' hourly') + '</span><span>Net Pay <b>USD ' + usd(c.net) + '</b></span></div>';
     var sf = '<div class="sf"><div>' + esc(s.empName || '') + (s.empPhone ? ' &middot; ' + esc(s.empPhone) : '') + '</div><div>' + (s.checkNo ? 'Check #' + esc(s.checkNo) + ', ' : '') + 'Page 1 of 1</div></div>' +
@@ -1964,8 +1992,8 @@
     return reader.then(function (rd) {
       var text = String(rd.text || '');
       if (!text.trim()) { status(sid, 'No text could be read from ' + esc(nm) + ' - try a clearer scan or photo.', 'warn'); return; }
-      var rows = rd.pages && rd.pages.some(function (pg) { return pg.words && pg.words.length; }) ? voeRows(rd.pages) : text;
-      return voeIncome().then(function (T) { var ps = null, mk = ''; try { ps = voePaystub(rows, T); } catch (e) {} try { mk = T.IR.docMark ? T.IR.docMark(text) : ''; } catch (e) {} return {PS: ps, mark: mk}; }, function () { return {}; }).then(function (X) {
+      var xs = {}, rows = rd.pages && rd.pages.some(function (pg) { return pg.words && pg.words.length; }) ? voeRows(rd.pages, xs) : text;
+      return voeIncome().then(function (T) { var ps = null, mk = ''; try { ps = voePaystub(rows, T, xs); } catch (e) {} try { mk = T.IR.docMark ? T.IR.docMark(text) : ''; } catch (e) {} return {PS: ps, mark: mk}; }, function () { return {}; }).then(function (X) {
         var Y = parsePay(text), s6 = drafts.pay, g6 = [], PS = X.PS || {}, rq = PS.req || {}, j = PS.job || null;
         var two = /\bYTD\s*Hours\s*and\s*Earnings\b|\bYear[\s-]*to[\s-]*Date\s*Hours\b/i.test(rows);
         var lab = function (re) { var m = rows.match(re); return m ? m[1].replace(/\s+/g, ' ').trim() : ''; };
@@ -3189,13 +3217,16 @@
   /* a page as rows read left to right, from where each word sits (OCR can read a column of labels apart from its amounts): a
      row with amounts, or a column-heading row, stays one line; any other row is split where a wide gap parts its pieces, so
      blocks printed side by side (the employer and the statement title, the employee's name and number) are lines of their own */
-  function voeRows(pages) {
+  /* 57.56: xs (optional) gets where each line starts across the page, keyed by its text, so a reader can tell the left block's lines
+     from those of a block printed beside it */
+  function voeRows(pages, xs) {
     var HEAD = /\b(rate|hours?|hrs|current|ytd|year[\s-]*to[\s-]*date|this\s*period|amount)\b/i, MONEY = /\d{1,3}(?:,\d{3})+(?:\.\d{2})?|\d+\.\d{2}/;
     return pages.map(function (pg) {
       var L = voeLines(voeWords(pg)), out = [];
       L.forEach(function (l) { var cells = [], cur = null;
         l.words.forEach(function (w) { if (cur && w.x - cur.r > L.mh * 1.2) { cells.push(cur.s); cur = null; } cur = cur ? {s: cur.s + ' ' + w.s, r: w.x + w.w} : {s: w.s, r: w.x + w.w}; });
         if (cur) cells.push(cur.s);
+        if (xs) { var at = [], c0 = null; l.words.forEach(function (w) { if (!c0 || w.x - c0 > L.mh * 1.2) at.push(w.x); c0 = w.x + w.w; }); (MONEY.test(l.text) || HEAD.test(l.text) ? [cells.join(' ')] : cells).forEach(function (c, ci) { var key = String(c).trim(); if (!(key in xs)) xs[key] = {x: ci && at[ci] != null ? at[ci] : at[0], mh: L.mh}; }); }
         if (MONEY.test(l.text) || HEAD.test(l.text)) out.push(cells.join(' ')); else out.push.apply(out, cells); });
       return out.join('\n');
     }).join('\n');
@@ -3203,7 +3234,7 @@
   /* 57.51: a line that is a person's name, not a label or an amount printed near it */
   function voeIsName(s) { s = String(s || ''); return !/[:\d$@]/.test(s) && !/\b(?:pay|net|gross|usd|amount|total|estimated|deposit|employee|department|dept|title|date|period|earnings|statement|check|rate|status|tax|withholding|hours|description)\b/i.test(s) && VOE_PERSON.test(voeName(s)); }
   function voeDate2(s) { var d = voeDay(s); if (d) return d; var x = Date.parse(String(s || '').replace(/\./g, '')); return isNaN(x) ? null : new Date(x); }
-  function voePaystub(text, T) {
+  function voePaystub(text, T, xs) {
     var F = [], L = [];
     try { F = T.IR.extractFields('paystub', text) || []; L = T.IR.lines(T.IR.ocrFix(text)).map(function (l) { return String(l).trim(); }); } catch (e) { return null; }
     var val = function (slot) { var f = F.filter(function (x) { return x.slot === slot; })[0]; return f ? f.value : ''; }, src = function (slot) { var f = F.filter(function (x) { return x.slot === slot; })[0]; return f ? String(f.src || '') : ''; }, lab = function (slot) { var f = F.filter(function (x) { return x.slot === slot; })[0]; return f ? String(f.label || '') : ''; };
@@ -3215,8 +3246,11 @@
        rate or a date printed beside the address on its line is cut off */
     var CUT = /\s+(?=(?:pay\s*rate|rate\s*of\s*pay|(?:projected\s+|estimated\s+)?(?:check|pay|deposit|advice)\s*(?:date|period)|employee\s*(?:id|no\.?|number)|department)\b)/i;
     if (emp) req.empName = emp;
+    /* 57.56: with the lines' places known, the employer's lines start under its name - a line printed beside it (the employee's
+       address beside a DBA line) is passed over */
+    var xOf = function (l) { return xs && xs[String(l || '').trim()] || null; }, ex = emp && ei >= 0 ? xOf(L[ei]) : null;
     if (emp && ei >= 0) { used[ei] = 1; var blk = [], ci = -1;
-      for (var k = ei + 1; k < Math.min(L.length, ei + 7) && blk.length < 4; k++) { var bl = L[k].split(CUT)[0].trim(); if (!bl || /^(?!(?:phone|tel|ph|fax)\b)[A-Za-z][A-Za-z .\/#]{1,30}:/i.test(bl) || voeIsName(bl)) continue;   /* 57.55: a person's name beside the employer's (the employee's block printed beside it) is not part of its address */ blk.push({s: bl, li: k}); if (VOE_CITY.test(bl)) { ci = blk.length - 1; break; } }
+      for (var k = ei + 1; k < Math.min(L.length, ei + 7) && blk.length < 4; k++) { var bl = L[k].split(CUT)[0].trim(), xk = ex && xOf(L[k]); if (xk && Math.abs(xk.x - ex.x) > ex.mh * 6) continue; if (!bl || /^(?!(?:phone|tel|ph|fax)\b)[A-Za-z][A-Za-z .\/#]{1,30}:/i.test(bl) || voeIsName(bl)) continue;   /* 57.55: a person's name beside the employer's (the employee's block printed beside it) is not part of its address */ blk.push({s: bl, li: k}); if (VOE_CITY.test(bl)) { ci = blk.length - 1; break; } }
       if (ci >= 0) { var ea = voeAddr(blk.slice(0, ci + 1).map(function (b) { return b.s; })); req.empAddr1 = ea.street || ''; req.empAddr2 = ea.city || ''; if (ea.phone) req.empPhone = ea.phone; blk.slice(0, ci + 1).forEach(function (b) { used[b.li] = 1; }); } }
     /* the employee: the "Employee name" label, or a name over a street and city line that is not the employer's */
     var who = voeName(val('_borrower')), wk = voeKey(who), ek = voeKey(emp), addr = null;
@@ -3383,7 +3417,7 @@
           return;
         }
         if (T.IR.classify(text) === 'paystub') {
-          var PS = voePaystub(rd.pages && rd.pages.some(function (pg) { return pg.words && pg.words.length; }) ? voeRows(rd.pages) : text, T); if (!PS || !(PS.req.empName || PS.job)) { warn.push('nothing on the paystub ' + esc(nm) + ' could be read - try a clearer copy'); return; }
+          var xs3 = {}, PS = voePaystub(rd.pages && rd.pages.some(function (pg) { return pg.words && pg.words.length; }) ? voeRows(rd.pages, xs3) : text, T, xs3); if (!PS || !(PS.req.empName || PS.job)) { warn.push('nothing on the paystub ' + esc(nm) + ' could be read - try a clearer copy'); return; }
           var pr = voeRow(s, PS.req.empName || '', PS.req.appName); if (!pr) { warn.push('all 6 forms are in use - remove one first'); return; }
           var pb = [], pn = fill(pr, PS.req); if (pn) pb.push('employer and applicant (Part I)');
           if (PS.job) { var pw = pr.chk && pr.chk.used != null ? {used: pr.chk.used, wsFile: pr.chk.wsFile || pr.chk.file} : {}; pr.chk = Object.assign({src: 'paystub', file: nm, job: voeCopyJob(PS.job), emp: PS.req.empName || pr.empName}, pw); stamp(pr.chk); pb.push('the pay and year to date (for the income check below, not printed)'); }
@@ -4116,7 +4150,7 @@
     var s = drafts[cur], who = ''; try { var n = s.borrowers || s.buyers || s.clients || []; who = (typeof n[0] === 'object' ? n[0] && n[0].name : n[0]) || s.signer || s.lo || ''; } catch (e) {}
     needSign().then(function (ok) { if (!ok) { say('The signature maker could not load - check the connection and try again.'); return; } MTSign.open({name: who}); });
   }
-  var RERENDER = {esigFmt: 1, sigLines: 1, fFont: 0, fWeight: 0, fItal: 0, listSet: 1, listFmt: 1, listGroup: 1, listDone: 1, showPay: 1, drawCustom: 1, style: 1, leaseType: 1, program: 1, concOnTop: 1, ttOn: 1, renoOn: 0, payType: 1, state: 1, locality: 1, ytdMode: 1, logoSize: 0, type: 1, oSource: 0, oPrice: 1, auth: 1};
+  var RERENDER = {esigFmt: 1, sigLines: 1, fFont: 0, fWeight: 0, fItal: 0, listSet: 1, listFmt: 1, listGroup: 1, listDone: 1, showPay: 1, drawCustom: 1, style: 1, leaseType: 1, program: 1, concOnTop: 1, ttOn: 1, renoOn: 0, payType: 1, state: 1, locality: 1, ytdMode: 1, taxMode: 1, logoSize: 0, type: 1, oSource: 0, oPrice: 1, auth: 1};
   function mount() {
     if ($('mtB')) return;
     if (!$('mtBcss')) { var st = document.createElement('style'); st.id = 'mtBcss'; st.textContent = CSS; document.head.appendChild(st); }
@@ -4336,6 +4370,8 @@
         var sd = parseDate(s.start); if (sd) { var ed = shiftDate(shiftDate(sd, +(s.termLen || 12), 'm'), -1, 'd'); s.end = dateFromPicker(iso(ed)); var ee = document.querySelector('#mtB [data-b="lease"][data-k="end"]'); if (ee && ee !== document.activeElement) ee.value = s.end; }
       }
     }
+    /* 57.56: switching the statement to typed taxes starts from the worked-out ones, so they are edited rather than typed from nothing */
+    if (b === 'pay' && k === 'taxMode' && v === 'manual' && !(s.taxLines || []).length) { s.taxMode = 'auto'; s.taxLines = B.pay.calc(s).taxes.map(function (t) { return {label: t.lbl, amt: t.amt.toFixed(2), ytd: ''}; }); s.taxMode = 'manual'; }
     if (b === 'gift' && k === 'type') { var gd = giftDefaults(v); for (var gk in gd) s[gk] = gd[gk]; s.upTo = v === 'conv'; }
     persist(); scheduleVersion(b);
     if (RERENDER[k] && (t.tagName === 'SELECT' || t.type === 'checkbox')) renderForm(); else if (B[b].side) B[b].side();
@@ -4413,7 +4449,7 @@
         if (a === 'secResetOne') { delete lc.tx[lk]; delete lc.h[lk]; }
         persist(); scheduleVersion('lease'); renderForm(); refresh(); return;
       }
-      if (a === 'add') { var b = t.getAttribute('data-b'), L = t.getAttribute('data-list'), arr = drafts[b][L] = drafts[b][L] || []; arr.push(L === 'reqs' && b === 'voe' ? voeReq() : L === 'secAdd' ? {h: '', t: ''} : L === 'drawList' ? {label: '', pct: ''} : L === 'items' ? {trade: '', desc: '', qty: '', unit: '', labor: '', materials: ''} : (L === 'custom' || L === 'extra') ? '' : L === 'donors' ? {name: '', relationship: '', addr: '', city: '', state: '', zip: '', phone: '', email: ''} : LOX_COLS[L] ? LOX_COLS[L].reduce(function (o, c) { o[c[0]] = ''; return o; }, {}) : L === 'borrowers' && b === 'gift' ? {name: '', addr: '', phone: ''} : (L === 'earn' || L === 'post') ? {label: '', amt: ''} : (L === 'benefits' && b === 'pay') ? {label: '', amt: '', ytd: '', tax: false} : (L === 'timeOff' && b === 'pay') ? {label: '', start: '', earned: '', taken: '', adj: ''} : (L === 'income' || L === 'cogs' || L === 'expenses') ? {label: L === 'expenses' ? (PL_EXP.filter(function (x) { return !arr.some(function (r) { return r.label === x; }); })[0] || 'Other') : '', amt: ''} : {name: ''}); persist(); renderForm(); refresh(); return; }
+      if (a === 'add') { var b = t.getAttribute('data-b'), L = t.getAttribute('data-list'), arr = drafts[b][L] = drafts[b][L] || []; arr.push(L === 'reqs' && b === 'voe' ? voeReq() : L === 'secAdd' ? {h: '', t: ''} : L === 'drawList' ? {label: '', pct: ''} : L === 'items' ? {trade: '', desc: '', qty: '', unit: '', labor: '', materials: ''} : (L === 'custom' || L === 'extra') ? '' : L === 'donors' ? {name: '', relationship: '', addr: '', city: '', state: '', zip: '', phone: '', email: ''} : LOX_COLS[L] ? LOX_COLS[L].reduce(function (o, c) { o[c[0]] = ''; return o; }, {}) : L === 'borrowers' && b === 'gift' ? {name: '', addr: '', phone: ''} : (L === 'earn' || L === 'post') ? {label: '', amt: ''} : (L === 'benefits' && b === 'pay') ? {label: '', amt: '', ytd: '', tax: false} : (L === 'timeOff' && b === 'pay') ? {label: '', start: '', earned: '', taken: '', adj: '', end: ''} : (L === 'deposits' && b === 'pay') ? {type: 'Checking', last4: '', amt: ''} : (L === 'taxLines' && b === 'pay') ? {label: '', amt: '', ytd: ''} : (L === 'income' || L === 'cogs' || L === 'expenses') ? {label: L === 'expenses' ? (PL_EXP.filter(function (x) { return !arr.some(function (r) { return r.label === x; }); })[0] || 'Other') : '', amt: ''} : {name: ''}); persist(); renderForm(); refresh(); return; }
       if (a === 'rm') { var b2 = t.getAttribute('data-b'), L2 = t.getAttribute('data-list'); drafts[b2][L2].splice(+t.getAttribute('data-i'), 1); persist(); renderForm(); refresh(); return; }
       if (a === 'psearch') return psearch(t.getAttribute('data-b'), t.getAttribute('data-p') || '');
       if (a === 'ppick') return ppick(t.getAttribute('data-b'), t.getAttribute('data-p') || '', +t.getAttribute('data-i'));
