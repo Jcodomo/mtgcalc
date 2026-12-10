@@ -1,6 +1,6 @@
 // Browser test for 57.45: the Document Builder's VOE request (sample data only). Run as an async function body in
 // full-suite.html (e.g. with a headless driver):
-//   - it is listed with its two layouts, starts from the Income Calculator's jobs and your saved details;
+//   - it is listed with its three layouts (57.57: the lender income worksheet), starts from the Income Calculator's jobs and your saved details;
 //   - Part I (items 1 to 7) carries the lender, employer, applicant, date and loan number;
 //   - Parts II to IV print blank: no typed value appears there, the form has no inputs for them, and no signature line
 //     exists on the applicant's item 8 or the employer's item 26;
@@ -40,7 +40,7 @@ await MTBuild.open('voe'); await sleep(1400);
 if (SS) Object.assign(SS, keepS); else delete window.S;
 await until(() => window.MTSign, 8000);
 const cat = MTBuild.catalog().find((x) => x.type === 'voe');
-ok('VOE request is in the document list with two layouts', cat && cat.styles.length === 2 && /VOE request/.test(cat.label), cat && cat.label);
+ok('VOE request is in the document list with three layouts (the request, the cover letter and the lender income worksheet)', cat && cat.styles.length === 3 && cat.styles[2][0] === 'worksheet' && /VOE request/.test(cat.label), cat && cat.label);
 ok('VOE request has its own button in the builder', [...document.querySelectorAll('#mtB .mb-nav button')].some((b) => /VOE request/.test(b.textContent)));
 const D0 = MTBuild.drafts().voe;
 ok('one form per Income Calculator job, each with its borrower', D0.reqs.length === 2 && D0.reqs[0].empName === 'Sample Rides LLC' && D0.reqs[0].appName === 'John Sample' && D0.reqs[1].appName === 'Mary Sample', JSON.stringify(D0.reqs.map((r) => [r.appName, r.empName])));
